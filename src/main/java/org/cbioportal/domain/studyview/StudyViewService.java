@@ -1,62 +1,49 @@
 package org.cbioportal.domain.studyview;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
-import org.cbioportal.domain.alteration.usecase.AlterationCountByGeneUseCases;
-import org.cbioportal.domain.clinical_attributes.usecase.GetClinicalAttributesDataTypeMapUseCase;
-import org.cbioportal.domain.clinical_attributes.usecase.GetClinicalAttributesForStudiesUseCase;
-import org.cbioportal.domain.clinical_data.ClinicalData;
-import org.cbioportal.domain.clinical_data.usecase.ClinicalDataUseCases;
-import org.cbioportal.domain.clinical_event.usecase.GetClinicalEventTypeCountsUseCase;
-import org.cbioportal.domain.generic_assay.usecase.GenericAssayUseCases;
-import org.cbioportal.domain.genomic_data.usecase.GenomicDataUseCases;
-import org.cbioportal.domain.patient.usecase.GetCaseListDataCountsUseCase;
-import org.cbioportal.domain.sample.Sample;
-import org.cbioportal.domain.sample.usecase.GetFilteredSamplesUseCase;
+import org.cbioportal.domain.assay.GenericAssayDataCountItem;
+import org.cbioportal.domain.assay.usecase.GenericAssayUseCases;
+import org.cbioportal.domain.clinical.ClinicalAttribute;
+import org.cbioportal.domain.clinical.ClinicalData;
+import org.cbioportal.domain.clinical.ClinicalDataCount;
+import org.cbioportal.domain.clinical.ClinicalDataCountItem;
+import org.cbioportal.domain.clinical.ClinicalDataType;
+import org.cbioportal.domain.clinical.ClinicalEventTypeCount;
+import org.cbioportal.domain.clinical.usecase.ClinicalDataUseCases;
+import org.cbioportal.domain.clinical.usecase.GetClinicalAttributesDataTypeMapUseCase;
+import org.cbioportal.domain.clinical.usecase.GetClinicalAttributesForStudiesUseCase;
+import org.cbioportal.domain.clinical.usecase.GetClinicalEventTypeCountsUseCase;
+import org.cbioportal.domain.cohort.CaseListDataCount;
+import org.cbioportal.domain.cohort.Sample;
+import org.cbioportal.domain.cohort.usecase.GetCaseListDataCountsUseCase;
+import org.cbioportal.domain.cohort.usecase.GetFilteredSamplesUseCase;
+import org.cbioportal.domain.common.ProjectionType;
+import org.cbioportal.domain.genomic.alteration.AlterationCountByGene;
+import org.cbioportal.domain.genomic.alteration.usecase.AlterationCountByGeneUseCases;
+import org.cbioportal.domain.genomic.cna.CopyNumberCountByGene;
+import org.cbioportal.domain.genomic.count.GenomicDataCount;
+import org.cbioportal.domain.genomic.count.GenomicDataCountItem;
+import org.cbioportal.domain.genomic.count.usecase.GenomicDataUseCases;
+import org.cbioportal.domain.profile.AlterationType;
+import org.cbioportal.domain.profile.MolecularProfile;
+import org.cbioportal.domain.treatment.PatientTreatmentReport;
+import org.cbioportal.domain.treatment.SampleTreatmentReport;
 import org.cbioportal.domain.treatment.usecase.TreatmentCountReportUseCases;
-import org.cbioportal.legacy.model.AlterationCountByGene;
-import org.cbioportal.legacy.model.AlterationType;
-import org.cbioportal.legacy.model.CaseListDataCount;
-import org.cbioportal.legacy.model.ClinicalAttribute;
-import org.cbioportal.legacy.model.ClinicalDataCountItem;
-import org.cbioportal.legacy.model.ClinicalEventTypeCount;
-import org.cbioportal.legacy.model.CopyNumberCountByGene;
-import org.cbioportal.legacy.model.GenericAssayDataCountItem;
-import org.cbioportal.legacy.model.GenomicDataCount;
-import org.cbioportal.legacy.model.GenomicDataCountItem;
-import org.cbioportal.legacy.model.MolecularProfile;
-import org.cbioportal.legacy.model.PatientTreatmentReport;
-import org.cbioportal.legacy.model.SampleTreatmentReport;
-import org.cbioportal.legacy.persistence.enums.DataSource;
-import org.cbioportal.legacy.service.exception.StudyNotFoundException;
-import org.cbioportal.legacy.service.util.ClinicalAttributeUtil;
-import org.cbioportal.legacy.service.util.StudyViewColumnarServiceUtil;
-import org.cbioportal.legacy.web.columnar.util.CustomDataFilterUtil;
-import org.cbioportal.legacy.web.parameter.ClinicalDataType;
-import org.cbioportal.legacy.web.parameter.GenericAssayDataBinFilter;
-import org.cbioportal.legacy.web.parameter.GenericAssayDataFilter;
-import org.cbioportal.legacy.web.parameter.GenomicDataBinFilter;
-import org.cbioportal.legacy.web.parameter.GenomicDataFilter;
-import org.cbioportal.legacy.web.parameter.StudyViewFilter;
-import org.cbioportal.shared.enums.ProjectionType;
-import org.cbioportal.shared.util.ClinicalDataCountItemUtil;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 @Service
-/**
- * A service class responsible for handling study view-related operations, including retrieving
- * filtered samples, genomic data counts, clinical data, and other study-specific information. This
- * class acts as a central hub for coordinating various use cases and delegating tasks to the
- * appropriate repositories and utilities.
- */
 public class StudyViewService {
 
+  private static final String ASSAY_PROFILES_CACHE_KEY = "ALL_GENERIC_ASSAY_PROFILES";
+
   private final GetFilteredSamplesUseCase getFilteredSamplesUseCase;
-  private final AlterationCountByGeneUseCases alterationCountByGeneUseCase;
+  private final AlterationCountByGeneUseCases alterationCountByGeneUseCases;
   private final GetClinicalEventTypeCountsUseCase getClinicalEventTypeCountsUseCase;
   private final TreatmentCountReportUseCases treatmentCountReportUseCases;
   private final GetClinicalAttributesForStudiesUseCase getClinicalAttributesForStudiesUseCase;
@@ -65,14 +52,13 @@ public class StudyViewService {
   private final ClinicalDataUseCases clinicalDataUseCases;
   private final GenomicDataUseCases genomicDataUseCases;
   private final GenericAssayUseCases genericAssayUseCases;
-  private final CustomDataFilterUtil customDataFilterUtil;
 
-  private Map<DataSource, List<MolecularProfile>> genericAssayProfilesMap =
-      new EnumMap<>(DataSource.class);
+  private final Cache<String, List<MolecularProfile>> genericAssayProfilesCache =
+      Caffeine.newBuilder().expireAfterWrite(Duration.ofSeconds(60)).maximumSize(1).build();
 
   public StudyViewService(
       GetFilteredSamplesUseCase getFilteredSamplesUseCase,
-      AlterationCountByGeneUseCases alterationCountByGeneUseCase,
+      AlterationCountByGeneUseCases alterationCountByGeneUseCases,
       GetClinicalEventTypeCountsUseCase getClinicalEventTypeCountsUseCase,
       TreatmentCountReportUseCases treatmentCountReportUseCases,
       GetClinicalAttributesForStudiesUseCase getClinicalAttributesForStudiesUseCase,
@@ -80,95 +66,57 @@ public class StudyViewService {
       GetClinicalAttributesDataTypeMapUseCase getClinicalAttributesDataTypeMapUseCase,
       ClinicalDataUseCases clinicalDataUseCases,
       GenomicDataUseCases genomicDataUseCases,
-      GenericAssayUseCases genericAssayUseCases,
-      CustomDataFilterUtil customDataFilterUtil) {
+      GenericAssayUseCases genericAssayUseCases) {
     this.getFilteredSamplesUseCase = getFilteredSamplesUseCase;
-    this.alterationCountByGeneUseCase = alterationCountByGeneUseCase;
-    this.clinicalDataUseCases = clinicalDataUseCases;
-    this.genomicDataUseCases = genomicDataUseCases;
+    this.alterationCountByGeneUseCases = alterationCountByGeneUseCases;
     this.getClinicalEventTypeCountsUseCase = getClinicalEventTypeCountsUseCase;
     this.treatmentCountReportUseCases = treatmentCountReportUseCases;
     this.getClinicalAttributesForStudiesUseCase = getClinicalAttributesForStudiesUseCase;
     this.getCaseListDataCountsUseCase = getCaseListDataCountsUseCase;
     this.getClinicalAttributesDataTypeMapUseCase = getClinicalAttributesDataTypeMapUseCase;
+    this.clinicalDataUseCases = clinicalDataUseCases;
+    this.genomicDataUseCases = genomicDataUseCases;
     this.genericAssayUseCases = genericAssayUseCases;
-    this.customDataFilterUtil = customDataFilterUtil;
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<Sample> getFilteredSamples(StudyViewFilter studyViewFilter) {
     return getFilteredSamplesUseCase.execute(buildStudyViewFilterContext(studyViewFilter));
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
-  public List<AlterationCountByGene> getMutatedGenes(StudyViewFilter studyViewFilter)
-      throws StudyNotFoundException {
-    return alterationCountByGeneUseCase
+  public List<AlterationCountByGene> getMutatedGenes(StudyViewFilter studyViewFilter) {
+    return alterationCountByGeneUseCases
         .getAlterationCountByGeneUseCase()
         .execute(buildStudyViewFilterContext(studyViewFilter), AlterationType.MUTATION_EXTENDED);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
-  public List<CopyNumberCountByGene> getCnaGenes(StudyViewFilter studyViewFilter)
-      throws StudyNotFoundException {
-    return alterationCountByGeneUseCase
+  public List<CopyNumberCountByGene> getCnaGenes(StudyViewFilter studyViewFilter) {
+    return alterationCountByGeneUseCases
         .getCnaAlterationCountByGeneUseCase()
         .execute(buildStudyViewFilterContext(studyViewFilter));
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
-  public List<AlterationCountByGene> getStructuralVariantGenes(StudyViewFilter studyViewFilter)
-      throws StudyNotFoundException {
-    return alterationCountByGeneUseCase
+  public List<AlterationCountByGene> getStructuralVariantGenes(StudyViewFilter studyViewFilter) {
+    return alterationCountByGeneUseCases
         .getAlterationCountByGeneUseCase()
         .execute(buildStudyViewFilterContext(studyViewFilter), AlterationType.STRUCTURAL_VARIANT);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
-  public List<GenomicDataCount> getMolecularProfileSampleCounts(StudyViewFilter studyViewFilter)
-      throws StudyNotFoundException {
+  public List<GenomicDataCount> getMolecularProfileSampleCounts(StudyViewFilter studyViewFilter) {
     return genomicDataUseCases
         .getMolecularProfileSampleCountsUseCase()
         .execute(buildStudyViewFilterContext(studyViewFilter));
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalEventTypeCount> getClinicalEventTypeCounts(StudyViewFilter studyViewFilter) {
     return getClinicalEventTypeCountsUseCase.execute(buildStudyViewFilterContext(studyViewFilter));
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public PatientTreatmentReport getPatientTreatmentReport(StudyViewFilter studyViewFilter) {
     return treatmentCountReportUseCases
         .getPatientTreatmentReportUseCase()
         .execute(buildStudyViewFilterContext(studyViewFilter));
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public SampleTreatmentReport getSampleTreatmentReport(
       StudyViewFilter studyViewFilter, ProjectionType projection) {
     return treatmentCountReportUseCases
@@ -176,43 +124,28 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), projection);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalDataCountItem> getGenomicDataBinCounts(
       StudyViewFilter studyViewFilter, List<GenomicDataBinFilter> genomicDataBinFilters) {
-    return ClinicalDataCountItemUtil.generateDataCountItems(
+    List<ClinicalDataCount> rawCounts =
         genomicDataUseCases
             .getGenomicDataBinCountsUseCase()
-            .execute(buildStudyViewFilterContext(studyViewFilter), genomicDataBinFilters));
+            .execute(buildStudyViewFilterContext(studyViewFilter), genomicDataBinFilters);
+    return groupClinicalDataCounts(rawCounts);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalDataCountItem> getGenericAssayDataBinCounts(
       StudyViewFilter studyViewFilter, List<GenericAssayDataBinFilter> genericAssayDataBinFilters) {
-    return ClinicalDataCountItemUtil.generateDataCountItems(
+    List<ClinicalDataCount> rawCounts =
         genericAssayUseCases
             .getGenericAssayDataBinCounts()
-            .execute(buildStudyViewFilterContext(studyViewFilter), genericAssayDataBinFilters));
+            .execute(buildStudyViewFilterContext(studyViewFilter), genericAssayDataBinFilters);
+    return groupClinicalDataCounts(rawCounts);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
-  public Map<String, ClinicalDataType> getClinicalAttributeDataTypeMap(
-      StudyViewFilter studyViewFilter) {
+  public Map<String, ClinicalDataType> getClinicalAttributeDataTypeMap() {
     return getClinicalAttributesDataTypeMapUseCase.execute();
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalDataCountItem> getClinicalDataCounts(
       StudyViewFilter studyViewFilter, List<String> filteredAttributes) {
     return clinicalDataUseCases
@@ -220,28 +153,16 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), filteredAttributes);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalAttribute> getClinicalAttributesForStudies(List<String> studyIds) {
-    return ClinicalAttributeUtil.convertToLegacyClinicalAttributeList(
-        getClinicalAttributesForStudiesUseCase.execute(studyIds));
+    return getClinicalAttributesForStudiesUseCase.execute(studyIds);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<CaseListDataCount> getCaseListDataCounts(StudyViewFilter studyViewFilter) {
-    return StudyViewColumnarServiceUtil.mergeCaseListCounts(
-        getCaseListDataCountsUseCase.execute(buildStudyViewFilterContext(studyViewFilter)));
+    List<CaseListDataCount> rawCounts =
+        getCaseListDataCountsUseCase.execute(buildStudyViewFilterContext(studyViewFilter));
+    return mergeCaseListCounts(rawCounts);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalData> getPatientClinicalData(
       StudyViewFilter studyViewFilter, List<String> attributeIds) {
     return clinicalDataUseCases
@@ -249,10 +170,6 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), attributeIds);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalData> getSampleClinicalData(
       StudyViewFilter studyViewFilter, List<String> attributeIds) {
     return clinicalDataUseCases
@@ -260,10 +177,6 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), attributeIds);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<GenomicDataCountItem> getCNACountsByGeneSpecific(
       StudyViewFilter studyViewFilter, List<GenomicDataFilter> genomicDataFilters) {
     return genomicDataUseCases
@@ -271,10 +184,6 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), genomicDataFilters);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<GenericAssayDataCountItem> getGenericAssayDataCounts(
       StudyViewFilter studyViewFilter, List<GenericAssayDataFilter> genericAssayDataFilters) {
     return genericAssayUseCases
@@ -282,10 +191,6 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), genericAssayDataFilters);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<GenericAssayDataCountItem> getGenericAssayDataCounts(
       StudyViewFilter studyViewFilter, String profileType) {
     return genericAssayUseCases
@@ -293,29 +198,18 @@ public class StudyViewService {
         .execute(buildStudyViewFilterContext(studyViewFilter), profileType);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<GenomicDataCountItem> getMutationCountsByGeneSpecific(
       StudyViewFilter studyViewFilter, List<GenomicDataFilter> genomicDataFilters) {
-    List<GenomicDataCountItem> genomicDataCountItemList = new ArrayList<>();
-    for (GenomicDataFilter genomicDataFilter : genomicDataFilters) {
+    StudyViewFilterContext filterContext = buildStudyViewFilterContext(studyViewFilter);
+    List<GenomicDataCountItem> items = new ArrayList<>(genomicDataFilters.size());
+    for (GenomicDataFilter filter : genomicDataFilters) {
       Map<String, Integer> counts =
-          genomicDataUseCases
-              .getMutationCountsUseCase()
-              .execute(buildStudyViewFilterContext(studyViewFilter), genomicDataFilter);
-      genomicDataCountItemList.add(
-          StudyViewColumnarServiceUtil.createGenomicDataCountItemFromMutationCounts(
-              genomicDataFilter, counts));
+          genomicDataUseCases.getMutationCountsUseCase().execute(filterContext, filter);
+      items.add(createGenomicDataCountItemFromMutationCounts(filter, counts));
     }
-    return genomicDataCountItemList;
+    return List.copyOf(items);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<GenomicDataCountItem> getMutationTypeCountsByGeneSpecific(
       StudyViewFilter studyViewFilter,
       List<GenomicDataFilter> genomicDataFilters,
@@ -326,10 +220,6 @@ public class StudyViewService {
             buildStudyViewFilterContext(studyViewFilter), genomicDataFilters, includeSampleIds);
   }
 
-  @Cacheable(
-      cacheResolver = "staticRepositoryCacheOneResolver",
-      condition =
-          "@cacheEnabledConfig.getEnabledClickhouse() && @studyViewFilterUtil.isUnfilteredQuery(#studyViewFilter)")
   public List<ClinicalData> getClinicalDataForXyPlot(
       StudyViewFilter studyViewFilter,
       List<String> attributeIds,
@@ -342,23 +232,59 @@ public class StudyViewService {
             shouldFilterNonEmptyClinicalData);
   }
 
-  private StudyViewFilterContext buildStudyViewFilterContext(StudyViewFilter studyViewFilter) {
+  public StudyViewFilterContext buildStudyViewFilterContext(StudyViewFilter studyViewFilter) {
+    List<MolecularProfile> assayProfiles =
+        genericAssayProfilesCache.get(
+            ASSAY_PROFILES_CACHE_KEY,
+            k -> genericAssayUseCases.getGenericAssayProfilesUseCase().execute());
     return StudyViewFilterFactory.make(
-        studyViewFilter, this.customDataFilterUtil, getGenericAssayProfilesMap());
+        studyViewFilter, assayProfiles != null ? assayProfiles : List.of());
   }
 
-  private Map<DataSource, List<MolecularProfile>> getGenericAssayProfilesMap() {
-    if (genericAssayProfilesMap.isEmpty()) {
-      buildGenericAssayProfilesMap();
+  private static List<ClinicalDataCountItem> groupClinicalDataCounts(
+      List<ClinicalDataCount> counts) {
+    if (counts == null || counts.isEmpty()) {
+      return List.of();
     }
-    return genericAssayProfilesMap;
+    Map<String, List<ClinicalDataCount>> byAttribute = new LinkedHashMap<>();
+    for (ClinicalDataCount c : counts) {
+      byAttribute.computeIfAbsent(c.attributeId(), k -> new ArrayList<>()).add(c);
+    }
+    List<ClinicalDataCountItem> items = new ArrayList<>(byAttribute.size());
+    for (Map.Entry<String, List<ClinicalDataCount>> entry : byAttribute.entrySet()) {
+      items.add(new ClinicalDataCountItem(entry.getKey(), List.copyOf(entry.getValue())));
+    }
+    return List.copyOf(items);
   }
 
-  private void buildGenericAssayProfilesMap() {
-    genericAssayProfilesMap =
-        genericAssayUseCases.getGenericAssayProfilesUseCase().execute().stream()
-            .collect(
-                Collectors.groupingBy(
-                    ca -> ca.getPatientLevel() ? DataSource.PATIENT : DataSource.SAMPLE));
+  private static List<CaseListDataCount> mergeCaseListCounts(List<CaseListDataCount> rawCounts) {
+    if (rawCounts == null || rawCounts.isEmpty()) {
+      return List.of();
+    }
+    Map<String, String> labelByValue = new LinkedHashMap<>();
+    Map<String, Long> sumByValue = new LinkedHashMap<>();
+    for (CaseListDataCount c : rawCounts) {
+      labelByValue.putIfAbsent(c.value(), c.label());
+      sumByValue.merge(c.value(), c.count(), Long::sum);
+    }
+    List<CaseListDataCount> merged = new ArrayList<>(sumByValue.size());
+    for (Map.Entry<String, Long> entry : sumByValue.entrySet()) {
+      String val = entry.getKey();
+      merged.add(new CaseListDataCount(labelByValue.get(val), val, entry.getValue()));
+    }
+    return List.copyOf(merged);
+  }
+
+  private static GenomicDataCountItem createGenomicDataCountItemFromMutationCounts(
+      GenomicDataFilter filter, Map<String, Integer> counts) {
+    int mutated = counts.getOrDefault("mutatedCount", 0);
+    int notMutated = counts.getOrDefault("notMutatedCount", 0);
+    int notProfiled = counts.getOrDefault("notProfiledCount", 0);
+    List<GenomicDataCount> items =
+        List.of(
+            GenomicDataCount.simple("MUTATED", "Mutated", mutated),
+            GenomicDataCount.simple("NOT_MUTATED", "Not Mutated", notMutated),
+            GenomicDataCount.simple("NOT_PROFILED", "Not Profiled", notProfiled));
+    return new GenomicDataCountItem(filter.hugoGeneSymbol(), filter.profileType(), items);
   }
 }

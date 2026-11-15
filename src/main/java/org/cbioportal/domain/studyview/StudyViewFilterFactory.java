@@ -1,114 +1,170 @@
 package org.cbioportal.domain.studyview;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
-import org.cbioportal.legacy.model.MolecularProfile;
-import org.cbioportal.legacy.persistence.enums.DataSource;
-import org.cbioportal.legacy.web.columnar.util.CustomDataFilterUtil;
-import org.cbioportal.legacy.web.parameter.CategorizedGenericAssayDataCountFilter;
-import org.cbioportal.legacy.web.parameter.ClinicalDataFilter;
-import org.cbioportal.legacy.web.parameter.CustomSampleIdentifier;
-import org.cbioportal.legacy.web.parameter.GenericAssayDataFilter;
-import org.cbioportal.legacy.web.parameter.GenomicDataFilter;
-import org.cbioportal.legacy.web.parameter.StudyViewFilter;
-import org.cbioportal.shared.DataFilterUtil;
+import java.util.Set;
+import org.cbioportal.domain.cohort.SampleIdentifier;
+import org.cbioportal.domain.profile.MolecularProfile;
 
-public abstract class StudyViewFilterFactory {
+/**
+ * Pure domain factory building StudyViewFilterContext without DataSource enums or legacy utilities.
+ */
+public final class StudyViewFilterFactory {
+
   private StudyViewFilterFactory() {}
 
   public static StudyViewFilterContext make(
-      StudyViewFilter base,
-      CustomDataFilterUtil customDataFilterUtil,
-      Map<DataSource, List<MolecularProfile>> genericAssayProfilesMap) {
-    List<CustomSampleIdentifier> customSampleIdentifiers =
-        customDataFilterUtil.extractCustomDataSamples(base);
-    List<String> involvedCancerStudies = customDataFilterUtil.extractInvolvedCancerStudies(base);
-    // Filter out genericAssayDataFilters with null or empty values to prevent SQL errors
-    if (base.getGenericAssayDataFilters() != null) {
-      base.setGenericAssayDataFilters(
-          base.getGenericAssayDataFilters().stream()
-              .filter(f -> f.getValues() != null && !f.getValues().isEmpty())
-              .collect(Collectors.toList()));
-    }
-    CategorizedGenericAssayDataCountFilter categorizedGenericAssayDataCountFilter =
-        CategorizedGenericAssayDataCountFilter.getBuilder(genericAssayProfilesMap, base).build();
+      StudyViewFilter base, List<MolecularProfile> genericAssayProfiles) {
+    List<CustomSampleIdentifier> customSamples = extractCustomDataSamples(base);
+    List<String> involvedStudies = extractInvolvedCancerStudies(base);
 
-    // Merge data filters
-    if (base.getGenomicDataFilters() != null && !base.getGenomicDataFilters().isEmpty()) {
-      List<GenomicDataFilter> mergedGenomicDataFilters =
-          DataFilterUtil.mergeDataFilters(base.getGenomicDataFilters());
-      base.setGenomicDataFilters(mergedGenomicDataFilters);
-    }
-    if (base.getClinicalDataFilters() != null && !base.getClinicalDataFilters().isEmpty()) {
-      List<ClinicalDataFilter> mergedClinicalDataFilters =
-          DataFilterUtil.mergeDataFilters(base.getClinicalDataFilters());
-      base.setClinicalDataFilters(mergedClinicalDataFilters);
-    }
-    if (base.getGenericAssayDataFilters() != null && !base.getGenericAssayDataFilters().isEmpty()) {
-      List<GenericAssayDataFilter> mergedGenericAssayDataFilters =
-          DataFilterUtil.mergeDataFilters(base.getGenericAssayDataFilters());
-      base.setGenericAssayDataFilters(mergedGenericAssayDataFilters);
-    }
+    List<ClinicalDataFilter> mergedClinical = mergeClinicalFilters(base.clinicalDataFilters());
+    List<GenomicDataFilter> mergedGenomic = mergeGenomicFilters(base.genomicDataFilters());
+    List<GenericAssayDataFilter> mergedAssay =
+        mergeGenericAssayFilters(base.genericAssayDataFilters());
 
-    return make(
-        base,
-        customSampleIdentifiers,
-        involvedCancerStudies,
-        categorizedGenericAssayDataCountFilter);
+    CategorizedGenericAssayDataCountFilter categorizedAssay =
+        CategorizedGenericAssayDataCountFilter.fromProfiles(genericAssayProfiles, mergedAssay);
+
+    return new StudyViewFilterContext(
+        base.sampleIdentifiers(),
+        base.studyIds(),
+        mergedClinical,
+        base.geneFilters(),
+        base.structuralVariantFilters(),
+        base.sampleTreatmentFilters(),
+        base.sampleTreatmentGroupFilters(),
+        base.sampleTreatmentTargetFilters(),
+        base.patientTreatmentFilters(),
+        base.patientTreatmentGroupFilters(),
+        base.patientTreatmentTargetFilters(),
+        base.genomicProfiles(),
+        mergedGenomic,
+        mergedAssay,
+        base.genericAssaySelectionFilters(),
+        base.caseLists(),
+        base.customDataFilters(),
+        base.alterationFilter(),
+        base.clinicalEventFilters(),
+        base.mutationDataFilters(),
+        customSamples,
+        involvedStudies,
+        categorizedAssay);
   }
 
-  public static StudyViewFilterContext make(
-      StudyViewFilter base,
-      List<CustomSampleIdentifier> customSampleIdentifiers,
-      List<String> involvedCancerStudies,
-      CategorizedGenericAssayDataCountFilter categorizedGenericAssayDataCountFilter) {
-    // Filter out genomicDataFilters with null or empty values to prevent SQL errors
-    List<GenomicDataFilter> validGenomicDataFilters =
-        base.getGenomicDataFilters() == null
-            ? null
-            : base.getGenomicDataFilters().stream()
-                .filter(f -> f.getValues() != null && !f.getValues().isEmpty())
-                .collect(Collectors.toList());
-    // Filter out genericAssayDataFilters with null or empty values to prevent SQL errors.
-    // Applied here too (not just in the overload above) since this overload is also called
-    // directly, bypassing that pre-filtering step.
-    List<GenericAssayDataFilter> validGenericAssayDataFilters =
-        base.getGenericAssayDataFilters() == null
-            ? null
-            : base.getGenericAssayDataFilters().stream()
-                .filter(f -> f.getValues() != null && !f.getValues().isEmpty())
-                .collect(Collectors.toList());
-    // Filter out clinicalDataFilters with null or empty values to prevent SQL errors
-    List<ClinicalDataFilter> validClinicalDataFilters =
-        base.getClinicalDataFilters() == null
-            ? null
-            : base.getClinicalDataFilters().stream()
-                .filter(f -> f.getValues() != null && !f.getValues().isEmpty())
-                .collect(Collectors.toList());
-    return new StudyViewFilterContext(
-        base.getSampleIdentifiers(),
-        base.getStudyIds(),
-        validClinicalDataFilters,
-        base.getGeneFilters(),
-        base.getStructuralVariantFilters(),
-        base.getSampleTreatmentFilters(),
-        base.getSampleTreatmentGroupFilters(),
-        base.getSampleTreatmentTargetFilters(),
-        base.getPatientTreatmentFilters(),
-        base.getPatientTreatmentGroupFilters(),
-        base.getPatientTreatmentTargetFilters(),
-        base.getGenomicProfiles(),
-        validGenomicDataFilters,
-        validGenericAssayDataFilters,
-        base.getGenericAssaySelectionFilters(),
-        base.getCaseLists(),
-        base.getCustomDataFilters(),
-        base.getAlterationFilter(),
-        base.getClinicalEventFilters(),
-        base.getMutationDataFilters(),
-        customSampleIdentifiers,
-        involvedCancerStudies,
-        categorizedGenericAssayDataCountFilter);
+  public static List<CustomSampleIdentifier> extractCustomDataSamples(StudyViewFilter filter) {
+    if (filter.customDataFilters() == null || filter.customDataFilters().isEmpty()) {
+      return List.of();
+    }
+    List<CustomSampleIdentifier> samples = new ArrayList<>();
+    for (ClinicalDataFilter customFilter : filter.customDataFilters()) {
+      if (customFilter != null && customFilter.samples() != null) {
+        samples.addAll(customFilter.samples());
+      }
+    }
+    return List.copyOf(samples);
+  }
+
+  public static List<String> extractInvolvedCancerStudies(StudyViewFilter filter) {
+    Set<String> studies = new LinkedHashSet<>();
+    if (filter.studyIds() != null) {
+      studies.addAll(filter.studyIds());
+    }
+    if (filter.sampleIdentifiers() != null) {
+      for (SampleIdentifier id : filter.sampleIdentifiers()) {
+        if (id != null && id.studyId() != null) {
+          studies.add(id.studyId());
+        }
+      }
+    }
+    if (filter.customDataFilters() != null) {
+      for (ClinicalDataFilter cdf : filter.customDataFilters()) {
+        if (cdf != null && cdf.samples() != null) {
+          for (CustomSampleIdentifier csi : cdf.samples()) {
+            if (csi != null && csi.studyId() != null) {
+              studies.add(csi.studyId());
+            }
+          }
+        }
+      }
+    }
+    return List.copyOf(studies);
+  }
+
+  private static List<ClinicalDataFilter> mergeClinicalFilters(List<ClinicalDataFilter> filters) {
+    if (filters == null || filters.isEmpty()) {
+      return List.of();
+    }
+    Map<String, List<DataFilterValue>> byAttr = new LinkedHashMap<>();
+    Map<String, ClinicalDataFilter> protoByAttr = new LinkedHashMap<>();
+    for (ClinicalDataFilter f : filters) {
+      if (f == null || !f.hasValues() || f.attributeId() == null) {
+        continue;
+      }
+      protoByAttr.putIfAbsent(f.attributeId(), f);
+      byAttr.computeIfAbsent(f.attributeId(), k -> new ArrayList<>()).addAll(f.values());
+    }
+    return byAttr.entrySet().stream()
+        .map(
+            e -> {
+              ClinicalDataFilter p = protoByAttr.get(e.getKey());
+              return new ClinicalDataFilter(
+                  e.getKey(),
+                  List.copyOf(e.getValue()),
+                  p.samples(),
+                  p.datatype(),
+                  p.displayName());
+            })
+        .toList();
+  }
+
+  private static List<GenomicDataFilter> mergeGenomicFilters(List<GenomicDataFilter> filters) {
+    if (filters == null || filters.isEmpty()) {
+      return List.of();
+    }
+    record Key(String hugoGeneSymbol, String profileType) {}
+    Map<Key, List<DataFilterValue>> byKey = new LinkedHashMap<>();
+    for (GenomicDataFilter f : filters) {
+      if (f == null || !f.hasValues()) {
+        continue;
+      }
+      byKey
+          .computeIfAbsent(new Key(f.hugoGeneSymbol(), f.profileType()), k -> new ArrayList<>())
+          .addAll(f.values());
+    }
+    return byKey.entrySet().stream()
+        .map(
+            e ->
+                new GenomicDataFilter(
+                    e.getKey().hugoGeneSymbol(),
+                    e.getKey().profileType(),
+                    List.copyOf(e.getValue())))
+        .toList();
+  }
+
+  private static List<GenericAssayDataFilter> mergeGenericAssayFilters(
+      List<GenericAssayDataFilter> filters) {
+    if (filters == null || filters.isEmpty()) {
+      return List.of();
+    }
+    record Key(String stableId, String profileType) {}
+    Map<Key, List<DataFilterValue>> byKey = new LinkedHashMap<>();
+    for (GenericAssayDataFilter f : filters) {
+      if (f == null || !f.hasValues()) {
+        continue;
+      }
+      byKey
+          .computeIfAbsent(new Key(f.stableId(), f.profileType()), k -> new ArrayList<>())
+          .addAll(f.values());
+    }
+    return byKey.entrySet().stream()
+        .map(
+            e ->
+                new GenericAssayDataFilter(
+                    e.getKey().stableId(), e.getKey().profileType(), List.copyOf(e.getValue())))
+        .toList();
   }
 }

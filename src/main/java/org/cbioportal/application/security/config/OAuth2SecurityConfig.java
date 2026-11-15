@@ -1,22 +1,15 @@
 package org.cbioportal.application.security.config;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.cbioportal.application.security.util.ClaimRoleExtractorUtil;
 import org.cbioportal.application.security.util.GrantedAuthorityUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -32,24 +25,19 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 
 @Configuration
-// add new chain after api-filter chain (at position -2), but before the default fallback chain.
-// SecurityProperties.BASIC_AUTH_ORDER (Ordered.LOWEST_PRECEDENCE - 5) was removed in Spring
-// Boot 4; inlined here to keep this filter chain at the same relative position.
-@Order(Ordered.LOWEST_PRECEDENCE - 5 - 1)
-@ConditionalOnProperty(value = "authenticate", havingValue = "oauth2")
+@ConditionalOnBean(ClientRegistrationRepository.class)
 public class OAuth2SecurityConfig {
 
-  private static final Logger log = LoggerFactory.getLogger(OAuth2SecurityConfig.class);
+  private static final String LOGIN_URL = "/login";
 
   @Value("${spring.security.oauth2.client.jwt-roles-path:resource_access::cbioportal::roles}")
   private String jwtRolesPath;
 
-  private static final String LOGIN_URL = "/login";
-
   @Bean
   @Order(1)
-  public SecurityFilterChain filterChain(
-      HttpSecurity http, ClientRegistrationRepository clientRegistrationRepository) {
+  public SecurityFilterChain webOAuth2SecurityFilterChain(
+      HttpSecurity http, ClientRegistrationRepository clientRegistrationRepository)
+      throws Exception {
     http.csrf(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
         .authorizeHttpRequests(
@@ -74,51 +62,43 @@ public class OAuth2SecurityConfig {
   }
 
   private GrantedAuthoritiesMapper userAuthoritiesMapper() {
-    return (authorities) -> {
+    return authorities -> {
       Set<GrantedAuthority> mappedAuthorities = new HashSet<>();
-
-      authorities.forEach(
-          authority -> {
-            List<Map<String, Object>> claims = new ArrayList<>();
-            switch (authority) {
-              case OidcUserAuthority oidcUserAuthority -> {
-                if (!Objects.isNull(oidcUserAuthority.getUserInfo())) {
-                  claims.add(oidcUserAuthority.getUserInfo().getClaims());
-                }
-                claims.add(oidcUserAuthority.getIdToken().getClaims());
-              }
-              case OAuth2UserAuthority oAuth2UserAuthority ->
-                  claims.add(oAuth2UserAuthority.getAttributes());
-              case SimpleGrantedAuthority simpleGrantedAuthority ->
-                  mappedAuthorities.add(simpleGrantedAuthority);
-              default -> log.debug("Unsupported UserAuthority Type {}", authority);
+      for (GrantedAuthority authority : authorities) {
+        switch (authority) {
+          case OidcUserAuthority oidc -> {
+            if (oidc.getUserInfo() != null) {
+              addRolesFromClaims(oidc.getUserInfo().getClaims(), mappedAuthorities);
             }
-            if (!claims.isEmpty()) {
-              var roles =
-                  claims.stream()
-                      .filter(claim -> !Objects.isNull(claim))
-                      .map(claim -> ClaimRoleExtractorUtil.extractClientRoles(claim, jwtRolesPath))
-                      .flatMap(Collection::stream)
-                      .collect(Collectors.toSet());
-
-              mappedAuthorities.addAll(
-                  GrantedAuthorityUtil.generateGrantedAuthoritiesFromRoles(roles));
+            if (oidc.getIdToken() != null) {
+              addRolesFromClaims(oidc.getIdToken().getClaims(), mappedAuthorities);
             }
-          });
+          }
+          case OAuth2UserAuthority oauth2 ->
+              addRolesFromClaims(oauth2.getAttributes(), mappedAuthorities);
+          case SimpleGrantedAuthority simple -> mappedAuthorities.add(simple);
+          default -> {}
+        }
+      }
       return mappedAuthorities;
     };
   }
 
-  // See:
-  // https://docs.spring.io/spring-security/reference/5.7-SNAPSHOT/servlet/oauth2/login/advanced.html#oauth2login-advanced-oidc-logout
+  private void addRolesFromClaims(
+      Map<String, Object> claims, Set<GrantedAuthority> mappedAuthorities) {
+    if (claims == null || claims.isEmpty()) {
+      return;
+    }
+    Collection<String> roles = ClaimRoleExtractorUtil.extractClientRoles(claims, jwtRolesPath);
+    mappedAuthorities.addAll(GrantedAuthorityUtil.generateGrantedAuthoritiesFromRoles(roles));
+  }
+
   private LogoutSuccessHandler oidcLogoutSuccessHandler(
       ClientRegistrationRepository clientRegistrationRepository) {
-    OidcClientInitiatedLogoutSuccessHandler oidcLogoutSuccessHandler =
+    OidcClientInitiatedLogoutSuccessHandler handler =
         new OidcClientInitiatedLogoutSuccessHandler(clientRegistrationRepository);
-    oidcLogoutSuccessHandler.setPostLogoutRedirectUri("{baseUrl}");
-    // Target for providers without an end_session_endpoint (e.g. Google); logout_success stops
-    // /login redirecting back to the provider, which would sign the user in again.
-    oidcLogoutSuccessHandler.setDefaultTargetUrl(LOGIN_URL + "?logout_success");
-    return oidcLogoutSuccessHandler;
+    handler.setPostLogoutRedirectUri("{baseUrl}");
+    handler.setDefaultTargetUrl(LOGIN_URL + "?logout_success");
+    return handler;
   }
 }

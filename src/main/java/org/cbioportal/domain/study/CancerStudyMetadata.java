@@ -1,0 +1,111 @@
+package org.cbioportal.domain.study;
+
+import java.io.Serializable;
+import java.util.Date;
+import java.util.List;
+
+public record CancerStudyMetadata(
+    int cancerStudyId,
+    String cancerStudyIdentifier,
+    String typeOfCancerId,
+    String name,
+    String description,
+    boolean publicStudy,
+    String pmid,
+    String citation,
+    String groups,
+    int status,
+    Date importDate,
+    int allSampleCount,
+    int sequencedSampleCount,
+    int cnaSampleCount,
+    int mrnaRnaSeqSampleCount,
+    int mrnaRnaSeqV2SampleCount,
+    int mrnaMicroarraySampleCount,
+    int miRnaSampleCount,
+    int methylationHm27SampleCount,
+    int rppaSampleCount,
+    int massSpectrometrySampleCount,
+    int completeSampleCount,
+    String referenceGenome,
+    int treatmentCount,
+    int structuralVariantCount,
+    CancerType typeOfCancer,
+    List<ResourceCount> resourceCounts)
+    implements Serializable {
+
+  public static CancerStudyMetadata summary(
+      int cancerStudyId,
+      String cancerStudyIdentifier,
+      String typeOfCancerId,
+      String name,
+      String description,
+      boolean publicStudy,
+      String pmid,
+      String citation,
+      String groups,
+      int status,
+      Date importDate,
+      int allSampleCount,
+      String referenceGenome) {
+    return new CancerStudyMetadata(
+        cancerStudyId,
+        cancerStudyIdentifier,
+        typeOfCancerId,
+        name,
+        description,
+        publicStudy,
+        pmid,
+        citation,
+        groups,
+        status,
+        importDate,
+        allSampleCount,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        referenceGenome,
+        0,
+        0,
+        null,
+        List.of());
+  }
+
+  public CancerStudyMetadata withResourceCounts(List<ResourceCount> attachedResourceCounts) {
+    return new CancerStudyMetadata(
+        cancerStudyId,
+        cancerStudyIdentifier,
+        typeOfCancerId,
+        name,
+        description,
+        publicStudy,
+        pmid,
+        citation,
+        groups,
+        status,
+        importDate,
+        allSampleCount,
+        sequencedSampleCount,
+        cnaSampleCount,
+        mrnaRnaSeqSampleCount,
+        mrnaRnaSeqV2SampleCount,
+        mrnaMicroarraySampleCount,
+        miRnaSampleCount,
+        methylationHm27SampleCount,
+        rppaSampleCount,
+        massSpectrometrySampleCount,
+        completeSampleCount,
+        referenceGenome,
+        treatmentCount,
+        structuralVariantCount,
+        typeOfCancer,
+        attachedResourceCounts == null ? List.of() : List.copyOf(attachedResourceCounts));
+  }
+}

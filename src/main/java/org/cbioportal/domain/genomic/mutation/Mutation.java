@@ -1,0 +1,88 @@
+package org.cbioportal.domain.genomic.mutation;
+
+import java.io.Serializable;
+import org.cbioportal.domain.common.StudyTokenUtils;
+import org.cbioportal.domain.gene.Gene;
+
+public record Mutation(
+    String molecularProfileId,
+    String sampleId,
+    String patientId,
+    int entrezGeneId,
+    String studyId,
+    String uniqueSampleKey,
+    String uniquePatientKey,
+    String center,
+    String mutationStatus,
+    String validationStatus,
+    int tumorAltCount,
+    int tumorRefCount,
+    int normalAltCount,
+    int normalRefCount,
+    String aminoAcidChange,
+    String chr,
+    long startPosition,
+    long endPosition,
+    String referenceAllele,
+    String tumorSeqAllele,
+    String proteinChange,
+    String mutationType,
+    String ncbiBuild,
+    String variantType,
+    String refseqMrnaId,
+    int proteinPosStart,
+    int proteinPosEnd,
+    String keyword,
+    String annotationJson,
+    String driverFilter,
+    String driverFilterAnnotation,
+    String driverTiersFilter,
+    String driverTiersFilterAnnotation,
+    Gene gene,
+    AlleleSpecificCopyNumber alleleSpecificCopyNumber)
+    implements Serializable {
+
+  public static Mutation idOnly(
+      String molecularProfileId,
+      String sampleId,
+      String patientId,
+      int entrezGeneId,
+      String studyId) {
+    return new Mutation(
+        molecularProfileId,
+        sampleId,
+        patientId,
+        entrezGeneId,
+        studyId,
+        StudyTokenUtils.calculateBase64(sampleId, studyId),
+        StudyTokenUtils.calculateBase64(patientId, studyId),
+        null,
+        null,
+        null,
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        0L,
+        0L,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        0,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+}

@@ -1,178 +1,118 @@
-/*
- * Copyright (c) 2020 The Hyve B.V.
- *
- * SPDX-License-Identifier: Apache-2.0
- */
-
 package org.cbioportal.application.security.token.oauth2;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.util.Date;
-import java.util.List;
-import org.cbioportal.legacy.model.DataAccessToken;
-import org.cbioportal.legacy.service.DataAccessTokenService;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.jwt.Jwt;
-import org.springframework.security.jwt.JwtHelper;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
-public class OAuth2DataAccessTokenServiceImpl implements DataAccessTokenService {
-  @Value("${dat.oauth2.issuer}")
-  private String issuer;
+/**
+ * Spring 6 RestClient + JwtDecoder implementation for back-channel OIDC offline token exchange.
+ * Zero RestTemplate, zero legacy org.springframework.security.jwt.JwtHelper.
+ */
+@Service
+@ConditionalOnProperty(name = "dat.method", havingValue = "oauth2")
+public class OAuth2DataAccessTokenServiceImpl {
 
-  @Value("${dat.oauth2.clientId}")
-  private String clientId;
+  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-  @Value("${dat.oauth2.clientSecret}")
-  private String clientSecret;
+  private final RestClient restClient;
+  private final JwtDecoder jwtDecoder;
+  private final String issuer;
+  private final String clientId;
+  private final String clientSecret;
+  private final String accessTokenUri;
+  private final String redirectUri;
 
-  @Value("${dat.oauth2.accessTokenUri}")
-  private String accessTokenUri;
-
-  @Value("${dat.oauth2.redirectUri}")
-  private String redirectUri;
-
-  private final RestTemplate template;
-
-  private final JwtTokenVerifierBuilder jwtTokenVerifierBuilder;
-
-  @Autowired
   public OAuth2DataAccessTokenServiceImpl(
-      RestTemplate template, JwtTokenVerifierBuilder jwtTokenVerifierBuilder) {
-    this.template = template;
-    this.jwtTokenVerifierBuilder = jwtTokenVerifierBuilder;
+      RestClient oauth2RestClient,
+      JwtDecoder jwtDecoder,
+      @Value("${dat.oauth2.issuer:}") String issuer,
+      @Value("${dat.oauth2.clientId:}") String clientId,
+      @Value("${dat.oauth2.clientSecret:}") String clientSecret,
+      @Value("${dat.oauth2.accessTokenUri:}") String accessTokenUri,
+      @Value("${dat.oauth2.redirectUri:}") String redirectUri) {
+    this.restClient = oauth2RestClient;
+    this.jwtDecoder = jwtDecoder;
+    this.issuer = issuer;
+    this.clientId = clientId;
+    this.clientSecret = clientSecret;
+    this.accessTokenUri = accessTokenUri;
+    this.redirectUri = redirectUri;
   }
 
-  @Override
-  // request offline token from authentication server via back channel
-  public DataAccessToken createDataAccessToken(final String accessCode) {
+  public OfflineDataAccessToken createDataAccessToken(String accessCode) {
+    MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+    formData.add("grant_type", "authorization_code");
+    formData.add("code", accessCode);
+    formData.add("client_id", clientId);
+    formData.add("client_secret", clientSecret);
+    formData.add("redirect_uri", redirectUri);
+    formData.add("scope", "openid offline_access");
 
-    HttpHeaders headers = new HttpHeaders();
+    String responseBody =
+        restClient
+            .post()
+            .uri(accessTokenUri)
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            .body(formData)
+            .retrieve()
+            .body(String.class);
 
-    MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
-    map.add("grant_type", "authorization_code");
-    map.add("code", accessCode);
-    map.add("client_id", clientId);
-    map.add("client_secret", clientSecret);
-    map.add("redirect_uri", redirectUri);
-    map.add(
-        "scope", "openid offline_access"); // `openid must be included according to OIDC standards
-
-    HttpEntity<MultiValueMap<String, String>> offlineRequest = new HttpEntity<>(map, headers);
-
-    ResponseEntity<String> response =
-        template.postForEntity(accessTokenUri, offlineRequest, String.class);
-
-    String offlineToken = "";
     try {
-      JsonNode json = new ObjectMapper().readTree(response.getBody());
-      offlineToken = json.get("refresh_token").asText();
+      JsonNode json = OBJECT_MAPPER.readTree(responseBody);
+      JsonNode refreshTokenNode = json.get("refresh_token");
+      if (refreshTokenNode == null || refreshTokenNode.asText().isBlank()) {
+        throw new BadCredentialsException("No refresh_token returned for access_code");
+      }
+      return new OfflineDataAccessToken(refreshTokenNode.asText());
+    } catch (BadCredentialsException e) {
+      throw e;
     } catch (Exception e) {
       throw new BadCredentialsException(
-          "Offline token could not be retrieved using access_code: " + accessCode);
+          "Offline token could not be retrieved using access_code", e);
     }
-
-    return new DataAccessToken(offlineToken);
   }
 
-  @Override
-  public List<DataAccessToken> getAllDataAccessTokens(final String username) {
-    throw new UnsupportedOperationException(
-        "this implementation of (pure) JWT Data Access Tokens does not allow retrieval of stored tokens");
-  }
-
-  @Override
-  public DataAccessToken getDataAccessToken(final String username) {
-    throw new UnsupportedOperationException(
-        "this implementation of (pure) JWT Data Access Tokens does not allow retrieval of stored tokens");
-  }
-
-  @Override
-  public DataAccessToken getDataAccessTokenInfo(final String token) {
-    throw new UnsupportedOperationException(
-        "this implementation of (pure) JWT Data Access Tokens does not allow this operation");
-  }
-
-  @Override
-  public void revokeAllDataAccessTokens(final String username) {
-    throw new UnsupportedOperationException(
-        "this implementation of (pure) JWT Data Access Tokens does not allow revocation of tokens");
-  }
-
-  @Override
-  public void revokeDataAccessToken(final String token) {
-    throw new UnsupportedOperationException(
-        "this implementation of (pure) JWT Data Access Tokens does not allow revocation of tokens");
-  }
-
-  @Override
-  public Boolean isValid(final String token) {
-    final String kid = JwtHelper.headers(token).get("kid");
+  public boolean isValid(String rawJwt) {
     try {
-
-      final Jwt tokenDecoded = JwtHelper.decodeAndVerify(token, jwtTokenVerifierBuilder.build(kid));
-      final String claims = tokenDecoded.getClaims();
-      final JsonNode claimsMap = new ObjectMapper().readTree(claims);
-
-      hasValidIssuer(claimsMap);
-      hasValidClientId(claimsMap);
-
+      Jwt jwt = jwtDecoder.decode(rawJwt);
+      if (issuer != null
+          && !issuer.isBlank()
+          && (jwt.getIssuer() == null || !issuer.equals(jwt.getIssuer().toString()))) {
+        throw new BadCredentialsException("Wrong issuer found in token");
+      }
+      if (clientId != null
+          && !clientId.isBlank()
+          && (jwt.getAudience() == null || !jwt.getAudience().contains(clientId))) {
+        throw new BadCredentialsException("Wrong audience found in token");
+      }
+      return true;
     } catch (Exception e) {
-      throw new BadCredentialsException("Token is not valid (wrong key, issuer, or audience).");
-    }
-    return true;
-  }
-
-  @Override
-  public String getUsername(final String token) {
-
-    final Jwt tokenDecoded = JwtHelper.decode(token);
-
-    final String claims = tokenDecoded.getClaims();
-    JsonNode claimsMap;
-    try {
-      claimsMap = new ObjectMapper().readTree(claims);
-    } catch (IOException e) {
-      throw new BadCredentialsException("User name could not be found in offline token.");
-    }
-
-    if (!claimsMap.has("sub")) {
-      throw new BadCredentialsException("User name could not be found in offline token.");
-    }
-
-    return claimsMap.get("sub").asText();
-  }
-
-  @Override
-  public Date getExpiration(final String token) {
-    return null;
-  }
-
-  private void hasValidIssuer(final JsonNode claimsMap) throws BadCredentialsException {
-    if (!claimsMap.get("iss").asText().equals(issuer)) {
-      throw new BadCredentialsException("Wrong Issuer found in token");
+      throw new BadCredentialsException("Token is not valid (wrong key, issuer, or audience).", e);
     }
   }
 
-  private void hasValidClientId(final JsonNode claimsMap) throws BadCredentialsException {
-    if (!claimsMap.get("aud").asText().equals(clientId)) {
-      throw new BadCredentialsException("Wrong clientId found in token");
+  public String getUsername(String rawJwt) {
+    Jwt jwt = jwtDecoder.decode(rawJwt);
+    String subject = jwt.getSubject();
+    if (subject == null || subject.isBlank()) {
+      throw new BadCredentialsException("Subject could not be found in token.");
     }
+    return subject;
   }
 
-  @Override
-  public Authentication createAuthenticationRequest(String offlineToken) {
-    // validity of the offline token is checked by the OAuth2 authentication server
-    return new OAuth2BearerAuthenticationToken(offlineToken);
+  public Instant getExpiration(String rawJwt) {
+    return jwtDecoder.decode(rawJwt).getExpiresAt();
   }
+
+  public record OfflineDataAccessToken(String token) {}
 }

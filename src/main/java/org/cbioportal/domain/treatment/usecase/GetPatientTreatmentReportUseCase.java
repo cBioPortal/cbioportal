@@ -1,32 +1,25 @@
 package org.cbioportal.domain.treatment.usecase;
 
+import java.util.List;
 import org.cbioportal.domain.studyview.StudyViewFilterContext;
+import org.cbioportal.domain.treatment.PatientTreatment;
+import org.cbioportal.domain.treatment.PatientTreatmentReport;
 import org.cbioportal.domain.treatment.repository.TreatmentRepository;
-import org.cbioportal.legacy.model.PatientTreatmentReport;
 import org.springframework.stereotype.Service;
 
 @Service
 public class GetPatientTreatmentReportUseCase {
+
   private final TreatmentRepository treatmentRepository;
 
-  /**
-   * Constructs a new use case with the given treatment repository.
-   *
-   * @param treatmentRepository the repository used to fetch treatment data
-   */
   public GetPatientTreatmentReportUseCase(TreatmentRepository treatmentRepository) {
     this.treatmentRepository = treatmentRepository;
   }
 
-  /**
-   * Executes the use case to retrieve a patient treatment report based on the given filter context.
-   *
-   * @param studyViewFilterContext the filtering criteria for retrieving patient treatments
-   * @return a {@link PatientTreatmentReport} containing treatment data for patients
-   */
   public PatientTreatmentReport execute(StudyViewFilterContext studyViewFilterContext) {
-    var patientTreatments = treatmentRepository.getPatientTreatments(studyViewFilterContext);
-    var totalPatientTreatmentCount =
+    List<PatientTreatment> patientTreatments =
+        treatmentRepository.getPatientTreatments(studyViewFilterContext);
+    int totalPatientTreatmentCount =
         treatmentRepository.getTotalPatientTreatmentCount(studyViewFilterContext);
     return new PatientTreatmentReport(totalPatientTreatmentCount, 0, patientTreatments);
   }

@@ -1,19 +1,14 @@
 package org.cbioportal.domain.resource;
 
 import java.util.List;
-import org.cbioportal.legacy.web.parameter.PatientIdentifier;
-import org.cbioportal.legacy.web.parameter.SampleIdentifier;
+import org.cbioportal.domain.cohort.PatientIdentifier;
+import org.cbioportal.domain.cohort.SampleIdentifier;
 
 public record ResourceTabsRequest(
     List<String> studyIds,
     List<PatientIdentifier> patientIdentifiers,
     List<SampleIdentifier> sampleIdentifiers) {
 
-  /**
-   * See {@link ResourceTableQuery} for why these are bound as ClickHouse arrays, why the accessors
-   * are record-style, and why the cohort is projected into both bare ids and study-qualified
-   * tuples.
-   */
   public String[] studyIdsArray() {
     return studyIds == null ? new String[0] : studyIds.toArray(new String[0]);
   }
@@ -34,7 +29,6 @@ public record ResourceTabsRequest(
     return ResourceCohort.sampleTuples(sampleIdentifiers);
   }
 
-  /** Whether the study-qualified tuple predicate is needed; see {@link ResourceCohort}. */
   public boolean multiStudy() {
     return ResourceCohort.spansMultipleStudies(studyIds);
   }

@@ -1,48 +1,57 @@
 package org.cbioportal;
 
-import org.cbioportal.legacy.model.InfoDb;
-import org.cbioportal.legacy.service.InfoService;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/**
- * Refuses to let the application start against a ClickHouse database whose db_schema_version
- * doesn't match the version this build expects (db.version, from pom.xml), since running with a
- * mismatched schema silently produces wrong queries/results rather than a clear error.
- *
- * <p>Run the migration tool (db-scripts/clickhouse/migrate/migrate_db.py) to bring the database up
- * to date, or set db.suppress_schema_version_mismatch_errors=true to downgrade this to a warning
- * (e.g. when testing a feature unrelated to the schema change in the expected version).
- */
 @Component
 public class SchemaVersionChecker implements ApplicationRunner {
 
   private static final Logger logger = LoggerFactory.getLogger(SchemaVersionChecker.class);
 
-  @Autowired private InfoService infoService;
+  private static final String SELECT_SCHEMA_VERSION_SQL =
+      """
+      SELECT db_schema_version
+      FROM info
+      LIMIT 1
+      SETTINGS use_query_cache = 1
+      """;
 
-  @Value("${db.version}")
-  private String expectedDbSchemaVersion;
+  private final JdbcClient jdbcClient;
+  private final String expectedDbSchemaVersion;
+  private final boolean suppressSchemaVersionMismatchErrors;
 
-  @Value("${db.suppress_schema_version_mismatch_errors:false}")
-  private boolean suppressSchemaVersionMismatchErrors;
+  public SchemaVersionChecker(
+      JdbcClient jdbcClient,
+      @Value("${db.version:}") String expectedDbSchemaVersion,
+      @Value("${db.suppress_schema_version_mismatch_errors:false}")
+          boolean suppressSchemaVersionMismatchErrors) {
+    this.jdbcClient = jdbcClient;
+    this.expectedDbSchemaVersion = expectedDbSchemaVersion;
+    this.suppressSchemaVersionMismatchErrors = suppressSchemaVersionMismatchErrors;
+  }
 
   @Override
   public void run(ApplicationArguments args) {
-    InfoDb infoDb = infoService.getInfoFromDb();
-    if (infoDb == null || infoDb.getDbSchemaVersion() == null) {
+    Optional<String> actualVersionOpt =
+        jdbcClient
+            .sql(SELECT_SCHEMA_VERSION_SQL)
+            .query((rs, rowNum) -> rs.getString(1)) // 1: db_schema_version
+            .optional();
+
+    if (actualVersionOpt.isEmpty() || actualVersionOpt.get().isBlank()) {
       failOrWarn(
           "Could not read db_schema_version from the database. The database may not be "
-              + "initialized, or the info table's schema_version column is unexpectedly empty.");
+              + "initialized, or the info table's db_schema_version column is unexpectedly empty.");
       return;
     }
 
-    String actualDbSchemaVersion = infoDb.getDbSchemaVersion();
+    String actualDbSchemaVersion = actualVersionOpt.get();
     if (actualDbSchemaVersion.equals(expectedDbSchemaVersion)) {
       return;
     }
@@ -70,7 +79,6 @@ public class SchemaVersionChecker implements ApplicationRunner {
     throw new SchemaVersionMismatchException(message);
   }
 
-  /** Thrown to abort application startup on an unsuppressed schema version mismatch. */
   public static class SchemaVersionMismatchException extends RuntimeException {
     public SchemaVersionMismatchException(String message) {
       super(message);

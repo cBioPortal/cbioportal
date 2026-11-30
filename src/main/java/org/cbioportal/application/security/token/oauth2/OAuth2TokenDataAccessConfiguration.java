@@ -8,7 +8,7 @@ import org.springframework.web.client.RestClient;
 public class OAuth2TokenDataAccessConfiguration {
 
   @Bean
-  public RestClient oauth2RestClient(RestClient.Builder builder) {
-    return builder.build();
+  public RestClient oauth2RestClient() {
+    return RestClient.builder().build();
   }
 }

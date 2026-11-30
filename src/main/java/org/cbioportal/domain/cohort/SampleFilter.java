@@ -53,7 +53,5 @@ public record SampleFilter(
   }
 
   public record ResolvedStudyAndSamples(
-      List<String> studyIds,
-      List<String> sampleIds,
-      List<String> clickHouseCompositeKeys) {}
+      List<String> studyIds, List<String> sampleIds, List<String> clickHouseCompositeKeys) {}
 }

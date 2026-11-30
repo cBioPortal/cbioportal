@@ -18,8 +18,7 @@ public class FetchAllMutationsInProfileUseCase {
     this.mutationRepository = mutationRepository;
   }
 
-  public List<Mutation> execute(
-      MutationMultipleStudyFilter filter, MutationQueryOptions options) {
+  public List<Mutation> execute(MutationMultipleStudyFilter filter, MutationQueryOptions options) {
     if (filter.hasMolecularProfileIds()) {
       return mutationRepository.getMutationsInMultipleMolecularProfiles(
           filter.molecularProfileIds(), null, filter.entrezGeneIds(), options);
@@ -31,8 +30,7 @@ public class FetchAllMutationsInProfileUseCase {
         molecularProfileIds, sampleIds, filter.entrezGeneIds(), options);
   }
 
-  public Stream<Mutation> stream(
-      MutationMultipleStudyFilter filter, MutationQueryOptions options) {
+  public Stream<Mutation> stream(MutationMultipleStudyFilter filter, MutationQueryOptions options) {
     if (filter.hasMolecularProfileIds()) {
       return mutationRepository.streamMutationsInMultipleMolecularProfiles(
           filter.molecularProfileIds(), null, filter.entrezGeneIds(), options);

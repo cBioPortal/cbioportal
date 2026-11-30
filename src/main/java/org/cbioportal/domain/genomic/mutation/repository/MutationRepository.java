@@ -21,7 +21,5 @@ public interface MutationRepository {
       MutationQueryOptions mutationQueryOptions);
 
   MutationMeta getMetaMutationsInMultipleMolecularProfiles(
-      List<String> molecularProfileIds,
-      List<String> sampleIds,
-      List<Integer> entrezGeneIds);
+      List<String> molecularProfileIds, List<String> sampleIds, List<Integer> entrezGeneIds);
 }

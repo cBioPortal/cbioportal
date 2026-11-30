@@ -49,8 +49,7 @@ public record AlterationCountByGene(
         matchingGenePanelIds);
   }
 
-  public AlterationCountByGene withProfiledData(
-      int updatedProfiledCases, Set<String> panelIds) {
+  public AlterationCountByGene withProfiledData(int updatedProfiledCases, Set<String> panelIds) {
     return new AlterationCountByGene(
         hugoGeneSymbol,
         entrezGeneId,

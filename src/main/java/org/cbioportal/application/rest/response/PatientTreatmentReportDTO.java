@@ -2,7 +2,7 @@ package org.cbioportal.application.rest.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.cbioportal.legacy.model.PatientTreatment;
+import org.cbioportal.domain.treatment.PatientTreatment;
 
 @Schema(
     name = "PatientTreatmentReport",

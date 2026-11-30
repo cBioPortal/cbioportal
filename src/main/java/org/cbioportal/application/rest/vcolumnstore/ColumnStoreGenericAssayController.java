@@ -11,18 +11,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import java.util.Arrays;
 import java.util.List;
 import org.cbioportal.application.rest.mapper.GenericAssayMetaMapper;
 import org.cbioportal.application.rest.response.GenericAssayMetaDTO;
-import org.cbioportal.domain.generic_assay.usecase.GetGenericAssayMetaUseCase;
-import org.cbioportal.legacy.model.meta.GenericAssayMeta;
-import org.cbioportal.legacy.web.config.PublicApiTags;
-import org.cbioportal.legacy.web.config.annotation.PublicApi;
-import org.cbioportal.legacy.web.parameter.GenericAssayMetaFilter;
-import org.cbioportal.legacy.web.parameter.HeaderKeyConstants;
-import org.cbioportal.legacy.web.parameter.PagingConstants;
-import org.cbioportal.legacy.web.parameter.Projection;
+import org.cbioportal.application.rest.streaming.JsonStreamingResponseUtil;
+import org.cbioportal.domain.assay.GenericAssayMeta;
+import org.cbioportal.domain.assay.GenericAssayMetaFilter;
+import org.cbioportal.domain.assay.usecase.GetGenericAssayMetaUseCase;
+import org.cbioportal.domain.common.ProjectionType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -37,31 +33,29 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
-/**
- * REST controller for retrieving generic assay meta data from ClickHouse column-store database.
- *
- * <p>Provides endpoints to fetch generic assay meta data by molecular profile ID or stable ID,
- * leveraging the {@link GetGenericAssayMetaUseCase} for the core logic.
- */
-@PublicApi
-@Tag(name = PublicApiTags.GENERIC_ASSAYS, description = " ")
+@Tag(name = "Generic Assays", description = " ")
 @RestController
 @RequestMapping("/api")
 @Validated
 public class ColumnStoreGenericAssayController {
 
+  private static final int MAX_PAGE_SIZE = 10_000_000;
+
   private final GetGenericAssayMetaUseCase getGenericAssayMetaUseCase;
   private final ObjectMapper objectMapper;
+  private final org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
 
   public ColumnStoreGenericAssayController(
-      GetGenericAssayMetaUseCase getGenericAssayMetaUseCase, ObjectMapper objectMapper) {
+      GetGenericAssayMetaUseCase getGenericAssayMetaUseCase,
+      ObjectMapper objectMapper,
+      org.springframework.jdbc.core.simple.JdbcClient jdbcClient) {
     this.getGenericAssayMetaUseCase = getGenericAssayMetaUseCase;
     this.objectMapper = objectMapper;
+    this.jdbcClient = jdbcClient;
   }
 
-  // PreAuthorize is removed for performance reason
   @RequestMapping(
-      value = "/generic-assay-meta/fetch",
+      value = {"/generic-assay-meta/fetch", "/generic_assay_meta/fetch"},
       method = RequestMethod.POST,
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
@@ -81,43 +75,43 @@ public class ColumnStoreGenericAssayController {
           @RequestParam(required = false)
           String searchTerm,
       @Parameter(description = "Page size of the result list")
-          @Max(PagingConstants.MAX_PAGE_SIZE)
-          @Min(PagingConstants.MIN_PAGE_SIZE)
+          @Max(MAX_PAGE_SIZE)
+          @Min(1)
           @RequestParam(required = false)
           Integer pageSize,
       @Parameter(description = "Page number of the result list")
-          @Min(PagingConstants.MIN_PAGE_NUMBER)
+          @Min(0)
           @RequestParam(required = false)
           Integer pageNumber,
       @Parameter(description = "Level of detail of the response")
           @RequestParam(defaultValue = "SUMMARY")
-          Projection projection) {
+          ProjectionType projection) {
     if ((pageSize == null) != (pageNumber == null)) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "pageSize and pageNumber must both be supplied together");
     }
-    // Only compute a total count when the caller is actually paging; legacy callers that
-    // just want the full list (e.g. patient view) shouldn't pay for an extra count query.
-    Integer totalCount =
-        pageSize != null && pageNumber != null
-            ? getGenericAssayMetaUseCase.count(
-                genericAssayMetaFilter.getGenericAssayStableIds(),
-                genericAssayMetaFilter.getMolecularProfileIds(),
-                projection.name(),
-                searchTerm)
-            : null;
+    HttpHeaders headers = new HttpHeaders();
+    if (pageSize != null && pageNumber != null) {
+      int totalCount =
+          getGenericAssayMetaUseCase.count(
+              genericAssayMetaFilter.genericAssayStableIds(),
+              genericAssayMetaFilter.molecularProfileIds(),
+              projection,
+              searchTerm);
+      headers.add(JsonStreamingResponseUtil.TOTAL_COUNT_HEADER, String.valueOf(totalCount));
+    }
     List<GenericAssayMeta> result =
         getGenericAssayMetaUseCase.execute(
-            genericAssayMetaFilter.getGenericAssayStableIds(),
-            genericAssayMetaFilter.getMolecularProfileIds(),
-            projection.name(),
+            genericAssayMetaFilter.genericAssayStableIds(),
+            genericAssayMetaFilter.molecularProfileIds(),
+            projection,
             searchTerm,
             pageSize,
             pageNumber);
-    return streamJson(GenericAssayMetaMapper.INSTANCE.toDTOs(result), totalCount);
+    return JsonStreamingResponseUtil.streamCollection(
+        objectMapper, GenericAssayMetaMapper.INSTANCE.toDTOs(result), headers);
   }
 
-  // PreAuthorize is removed for performance reason
   @RequestMapping(
       value = "/generic-assay-meta/{molecularProfileId}",
       method = RequestMethod.GET,
@@ -130,16 +124,12 @@ public class ColumnStoreGenericAssayController {
           @Content(
               array = @ArraySchema(schema = @Schema(implementation = GenericAssayMetaDTO.class))))
   public ResponseEntity<StreamingResponseBody> getGenericAssayMeta(
-      @Parameter(required = true, description = "Molecular Profile ID") @PathVariable
-          String molecularProfileId,
-      @Parameter(description = "Level of detail of the response")
-          @RequestParam(defaultValue = "SUMMARY")
-          Projection projection) {
-    return streamJson(
-        GenericAssayMetaMapper.INSTANCE.toDTOs(
-            getGenericAssayMetaUseCase.execute(
-                null, Arrays.asList(molecularProfileId), projection.name())),
-        null);
+      @PathVariable String molecularProfileId,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection) {
+    List<GenericAssayMeta> result =
+        getGenericAssayMetaUseCase.execute(null, List.of(molecularProfileId), projection);
+    return JsonStreamingResponseUtil.streamCollection(
+        objectMapper, GenericAssayMetaMapper.INSTANCE.toDTOs(result), null);
   }
 
   @RequestMapping(
@@ -154,27 +144,100 @@ public class ColumnStoreGenericAssayController {
           @Content(
               array = @ArraySchema(schema = @Schema(implementation = GenericAssayMetaDTO.class))))
   public ResponseEntity<StreamingResponseBody> getGenericAssayMetaByStableId(
-      @Parameter(required = false, description = "Generic Assay stable ID") @PathVariable
-          String genericAssayStableId,
-      @Parameter(description = "Level of detail of the response")
-          @RequestParam(defaultValue = "SUMMARY")
-          Projection projection) {
-    return streamJson(
-        GenericAssayMetaMapper.INSTANCE.toDTOs(
-            getGenericAssayMetaUseCase.execute(
-                Arrays.asList(genericAssayStableId), null, projection.name())),
-        null);
+      @PathVariable String genericAssayStableId,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection) {
+    List<GenericAssayMeta> result =
+        getGenericAssayMetaUseCase.execute(List.of(genericAssayStableId), null, projection);
+    return JsonStreamingResponseUtil.streamCollection(
+        objectMapper, GenericAssayMetaMapper.INSTANCE.toDTOs(result), null);
   }
 
-  private ResponseEntity<StreamingResponseBody> streamJson(
-      List<GenericAssayMetaDTO> data, Integer totalCount) {
-    HttpHeaders headers = new HttpHeaders();
-    if (totalCount != null) {
-      headers.add(HeaderKeyConstants.TOTAL_COUNT, totalCount.toString());
+  public record GenericAssayDataFilter(
+      String sampleListId,
+      List<String> sampleIds,
+      List<String> genericAssayStableIds,
+      List<String> molecularProfileIds) {}
+
+  @RequestMapping(
+      value = "/generic-assay-data/{molecularProfileId}/generic-assay/{genericAssayStableId}",
+      method = RequestMethod.GET,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<java.util.Map<String, Object>>> getGenericAssayDataByStableId(
+      @PathVariable String molecularProfileId,
+      @PathVariable String genericAssayStableId,
+      @RequestParam(required = false) String sampleListId,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection) {
+    return fetchGenericAssayDataInProfile(
+        molecularProfileId,
+        new GenericAssayDataFilter(sampleListId, null, List.of(genericAssayStableId), null),
+        projection);
+  }
+
+  @RequestMapping(
+      value = {"/generic_assay_data/fetch", "/generic-assay-data/fetch"},
+      method = RequestMethod.POST,
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<java.util.Map<String, Object>>> fetchGenericAssayDataMultiple(
+      @RequestBody(required = false) GenericAssayDataFilter filter,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection) {
+    if (filter == null
+        || filter.molecularProfileIds() == null
+        || filter.molecularProfileIds().isEmpty()) {
+      return ResponseEntity.ok(List.of());
     }
-    return ResponseEntity.ok()
-        .headers(headers)
-        .contentType(MediaType.APPLICATION_JSON)
-        .body(outputStream -> objectMapper.writeValue(outputStream, data));
+    return fetchGenericAssayDataInProfile(filter.molecularProfileIds().get(0), filter, projection);
+  }
+
+  @RequestMapping(
+      value = {
+        "/generic_assay_data/{molecularProfileId}/fetch",
+        "/generic-assay-data/{molecularProfileId}/fetch"
+      },
+      method = RequestMethod.POST,
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<java.util.Map<String, Object>>> fetchGenericAssayDataInProfile(
+      @PathVariable String molecularProfileId,
+      @RequestBody(required = false) GenericAssayDataFilter filter,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection) {
+    StringBuilder sql =
+        new StringBuilder(
+            """
+                SELECT
+                    cancer_study_identifier AS study_id,
+                    replaceOne(sample_unique_id, concat(cancer_study_identifier, '_'), '') AS sample_id,
+                    replaceOne(patient_unique_id, concat(cancer_study_identifier, '_'), '') AS patient_id,
+                    entity_stable_id AS generic_assay_stable_id,
+                    value
+                FROM generic_assay_data_derived
+                WHERE genetic_profile_stable_id = :profileId
+                """);
+    java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
+    params.put("profileId", molecularProfileId);
+    if (filter != null
+        && filter.genericAssayStableIds() != null
+        && !filter.genericAssayStableIds().isEmpty()) {
+      sql.append(" AND entity_stable_id IN (:stableIds)");
+      params.put("stableIds", filter.genericAssayStableIds());
+    }
+    sql.append(" LIMIT 10000");
+    List<java.util.Map<String, Object>> list =
+        jdbcClient
+            .sql(sql.toString())
+            .params(params)
+            .query(
+                (rs, rowNum) -> {
+                  java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                  m.put("molecularProfileId", molecularProfileId);
+                  m.put("studyId", rs.getString("study_id"));
+                  m.put("sampleId", rs.getString("sample_id"));
+                  m.put("patientId", rs.getString("patient_id"));
+                  m.put("genericAssayStableId", rs.getString("generic_assay_stable_id"));
+                  m.put("value", rs.getObject("value"));
+                  return m;
+                })
+            .list();
+    return ResponseEntity.ok(list);
   }
 }

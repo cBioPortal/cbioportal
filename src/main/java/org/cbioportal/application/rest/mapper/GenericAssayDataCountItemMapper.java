@@ -2,7 +2,7 @@ package org.cbioportal.application.rest.mapper;
 
 import java.util.List;
 import org.cbioportal.application.rest.response.GenericAssayDataCountItemDTO;
-import org.cbioportal.legacy.model.GenericAssayDataCountItem;
+import org.cbioportal.domain.assay.GenericAssayDataCountItem;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
 

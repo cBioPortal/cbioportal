@@ -22,8 +22,7 @@ public enum SampleType {
   public static SampleType fromString(String value) {
     if (value != null && !value.isBlank()) {
       for (SampleType sampleType : values()) {
-        if (sampleType.value.equalsIgnoreCase(value)
-            || sampleType.name().equalsIgnoreCase(value)) {
+        if (sampleType.value.equalsIgnoreCase(value) || sampleType.name().equalsIgnoreCase(value)) {
           return sampleType;
         }
       }

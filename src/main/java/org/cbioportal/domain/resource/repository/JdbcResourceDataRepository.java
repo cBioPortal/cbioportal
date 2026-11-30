@@ -441,8 +441,7 @@ public class JdbcResourceDataRepository implements ResourceDataRepository {
     return Map.copyOf(result);
   }
 
-  private static String buildBaseWhereClause(
-      ResourceTableQuery query, Map<String, Object> params) {
+  private static String buildBaseWhereClause(ResourceTableQuery query, Map<String, Object> params) {
     params.put("resourceId", query.resourceId());
     params.put("studyIds", query.studyIds());
 
@@ -600,8 +599,7 @@ public class JdbcResourceDataRepository implements ResourceDataRepository {
     };
   }
 
-  private static String buildOrderByClause(
-      ResourceTableQuery query, Map<String, Object> params) {
+  private static String buildOrderByClause(ResourceTableQuery query, Map<String, Object> params) {
     String dir = "desc".equalsIgnoreCase(query.direction()) ? "DESC" : "ASC";
     String sortBy = query.sortBy();
     if (sortBy == null || sortBy.isBlank()) {

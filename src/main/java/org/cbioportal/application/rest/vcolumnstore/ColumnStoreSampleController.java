@@ -13,25 +13,15 @@ import jakarta.validation.constraints.Min;
 import java.util.List;
 import org.cbioportal.application.rest.mapper.SampleMapper;
 import org.cbioportal.application.rest.response.SampleDTO;
-import org.cbioportal.domain.sample.Sample;
-import org.cbioportal.domain.sample.usecase.SampleUseCases;
-import org.cbioportal.legacy.model.CancerStudy;
-import org.cbioportal.legacy.model.meta.BaseMeta;
-import org.cbioportal.legacy.service.StudyService;
-import org.cbioportal.legacy.service.exception.PatientNotFoundException;
-import org.cbioportal.legacy.service.exception.SampleNotFoundException;
-import org.cbioportal.legacy.service.exception.StudyNotFoundException;
-import org.cbioportal.legacy.utils.security.AccessLevel;
-import org.cbioportal.legacy.utils.security.PortalSecurityConfig;
-import org.cbioportal.legacy.web.config.PublicApiTags;
-import org.cbioportal.legacy.web.config.annotation.PublicApi;
-import org.cbioportal.legacy.web.parameter.Direction;
-import org.cbioportal.legacy.web.parameter.HeaderKeyConstants;
-import org.cbioportal.legacy.web.parameter.PagingConstants;
-import org.cbioportal.legacy.web.parameter.SampleFilter;
-import org.cbioportal.legacy.web.parameter.sort.SampleSortBy;
-import org.cbioportal.shared.enums.ProjectionType;
-import org.springframework.beans.factory.annotation.Value;
+import org.cbioportal.application.rest.streaming.JsonStreamingResponseUtil;
+import org.cbioportal.domain.cohort.Sample;
+import org.cbioportal.domain.cohort.SampleFilter;
+import org.cbioportal.domain.cohort.usecase.SampleUseCases;
+import org.cbioportal.domain.common.CountMeta;
+import org.cbioportal.domain.common.ProjectionType;
+import org.cbioportal.domain.common.SortAndSearchCriteria;
+import org.cbioportal.domain.study.CancerStudyMetadata;
+import org.cbioportal.domain.study.usecase.GetCancerStudyMetadataUseCase;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -45,25 +35,22 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@PublicApi
-@Tag(name = PublicApiTags.SAMPLES, description = " ")
+@Tag(name = "Samples", description = " ")
 @RestController
 @RequestMapping("/api")
 @Validated
 public class ColumnStoreSampleController {
-  public static final int SAMPLE_MAX_PAGE_SIZE = 10000000;
+
+  public static final int SAMPLE_MAX_PAGE_SIZE = 10_000_000;
   private static final String SAMPLE_DEFAULT_PAGE_SIZE = "10000000";
 
   private final SampleUseCases sampleUseCases;
+  private final GetCancerStudyMetadataUseCase getCancerStudyMetadataUseCase;
 
-  private final StudyService studyService;
-
-  @Value("${authenticate}")
-  private String authenticate;
-
-  public ColumnStoreSampleController(SampleUseCases sampleUseCases, StudyService studyService) {
+  public ColumnStoreSampleController(
+      SampleUseCases sampleUseCases, GetCancerStudyMetadataUseCase getCancerStudyMetadataUseCase) {
     this.sampleUseCases = sampleUseCases;
-    this.studyService = studyService;
+    this.getCancerStudyMetadataUseCase = getCancerStudyMetadataUseCase;
   }
 
   @RequestMapping(
@@ -83,61 +70,44 @@ public class ColumnStoreSampleController {
           @RequestParam(defaultValue = "SUMMARY")
           ProjectionType projection,
       @Parameter(description = "Page size of the result list")
-          @Max(PagingConstants.MAX_PAGE_SIZE)
-          @Min(PagingConstants.MIN_PAGE_SIZE)
-          @RequestParam(defaultValue = PagingConstants.DEFAULT_PAGE_SIZE)
+          @Max(SAMPLE_MAX_PAGE_SIZE)
+          @Min(1)
+          @RequestParam(defaultValue = "10000000")
           Integer pageSize,
       @Parameter(description = "Page number of the result list")
-          @Min(PagingConstants.MIN_PAGE_NUMBER)
-          @RequestParam(defaultValue = PagingConstants.DEFAULT_PAGE_NUMBER)
+          @Min(0)
+          @RequestParam(defaultValue = "0")
           Integer pageNumber,
       @Parameter(description = "Name of the property that the result list is sorted by")
           @RequestParam(required = false)
-          SampleSortBy sortBy,
+          String sortBy,
       @Parameter(description = "Direction of the sort") @RequestParam(defaultValue = "ASC")
-          Direction direction) {
-    String sort = sortBy == null ? null : sortBy.getOriginalValue();
-    List<String> studyIds = null;
+          String direction) {
 
-    // TODO is there a better way to do this? something like @PreAuthorize?
-    //  (this code segment is duplicate of the legacy SampleController)
-    if (PortalSecurityConfig.userAuthorizationEnabled(authenticate)) {
-      /*
-       If using auth, filter the list of samples returned using the list of study ids the
-       user has access to. If the user has access to no studies, the endpoint should not 403,
-       but instead return an empty list.
-      */
-      studyIds =
-          studyService
-              .getAllStudies(
-                  null,
-                  ProjectionType.SUMMARY.name(), // force to summary so that post filter doesn't NPE
-                  PagingConstants.MAX_PAGE_SIZE,
-                  0,
-                  null,
-                  direction.name(),
-                  null,
-                  AccessLevel.READ)
-              .stream()
-              .map(CancerStudy::getCancerStudyIdentifier)
-              .toList();
-    }
+    List<String> authorizedStudyIds =
+        getCancerStudyMetadataUseCase
+            .execute(ProjectionType.SUMMARY, SortAndSearchCriteria.NONE)
+            .stream()
+            .map(CancerStudyMetadata::cancerStudyIdentifier)
+            .toList();
 
     if (projection == ProjectionType.META) {
-      HttpHeaders responseHeaders = getMetaSamplesHeaders(keyword, studyIds);
+      HttpHeaders responseHeaders = new HttpHeaders();
+      CountMeta meta = sampleUseCases.getMetaSamplesUseCase().execute(keyword, authorizedStudyIds);
+      responseHeaders.add(
+          JsonStreamingResponseUtil.TOTAL_COUNT_HEADER, String.valueOf(meta.totalCount()));
       return new ResponseEntity<>(responseHeaders, HttpStatus.OK);
-    } else {
-      List<Sample> samples =
-          sampleUseCases
-              .getAllSamplesUseCase()
-              .execute(keyword, studyIds, projection, pageSize, pageNumber, sort, direction.name());
-
-      return new ResponseEntity<>(SampleMapper.INSTANCE.toDtos(samples), HttpStatus.OK);
     }
+
+    List<Sample> samples =
+        sampleUseCases
+            .getAllSamplesUseCase()
+            .execute(
+                keyword, authorizedStudyIds, projection, pageSize, pageNumber, sortBy, direction);
+    return ResponseEntity.ok(SampleMapper.INSTANCE.toDtos(samples));
   }
 
-  @PreAuthorize(
-      "hasPermission(#sampleFilter, 'SampleFilter', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#sampleFilter, 'SampleFilter', 'READ')")
   @RequestMapping(
       value = "/samples/fetch",
       method = RequestMethod.POST,
@@ -157,16 +127,16 @@ public class ColumnStoreSampleController {
           @RequestParam(defaultValue = "SUMMARY")
           ProjectionType projection) {
     if (projection == ProjectionType.META) {
-      HttpHeaders responseHeaders = fetchMetaSamplesHeaders(sampleFilter);
-      return new ResponseEntity<>(responseHeaders, HttpStatus.OK);
-    } else {
-      List<Sample> samples = sampleUseCases.fetchSamplesUseCase().execute(sampleFilter, projection);
-      return new ResponseEntity<>(SampleMapper.INSTANCE.toDtos(samples), HttpStatus.OK);
+      HttpHeaders headers = new HttpHeaders();
+      CountMeta meta = sampleUseCases.fetchMetaSamplesUseCase().execute(sampleFilter);
+      headers.add(JsonStreamingResponseUtil.TOTAL_COUNT_HEADER, String.valueOf(meta.totalCount()));
+      return new ResponseEntity<>(headers, HttpStatus.OK);
     }
+    List<Sample> samples = sampleUseCases.fetchSamplesUseCase().execute(sampleFilter, projection);
+    return ResponseEntity.ok(SampleMapper.INSTANCE.toDtos(samples));
   }
 
-  @PreAuthorize(
-      "hasPermission(#studyId, 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#studyId, 'CancerStudyId', 'READ')")
   @RequestMapping(
       method = RequestMethod.GET,
       value = "/studies/{studyId}/samples",
@@ -177,47 +147,27 @@ public class ColumnStoreSampleController {
       description = "OK",
       content = @Content(array = @ArraySchema(schema = @Schema(implementation = SampleDTO.class))))
   public ResponseEntity<List<SampleDTO>> getAllSamplesInStudy(
-      @Parameter(required = true, description = "Study ID e.g. acc_tcga") @PathVariable
-          String studyId,
-      @Parameter(description = "Level of detail of the response")
-          @RequestParam(defaultValue = "SUMMARY")
-          ProjectionType projection,
-      @Parameter(description = "Page size of the result list")
-          @Max(SAMPLE_MAX_PAGE_SIZE)
-          @Min(PagingConstants.MIN_PAGE_SIZE)
-          @RequestParam(defaultValue = SAMPLE_DEFAULT_PAGE_SIZE)
+      @PathVariable String studyId,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection,
+      @Max(SAMPLE_MAX_PAGE_SIZE) @Min(1) @RequestParam(defaultValue = SAMPLE_DEFAULT_PAGE_SIZE)
           Integer pageSize,
-      @Parameter(description = "Page number of the result list")
-          @Min(PagingConstants.MIN_PAGE_NUMBER)
-          @RequestParam(defaultValue = PagingConstants.DEFAULT_PAGE_NUMBER)
-          Integer pageNumber,
-      @Parameter(description = "Name of the property that the result list is sorted by")
-          @RequestParam(required = false)
-          SampleSortBy sortBy,
-      @Parameter(description = "Direction of the sort") @RequestParam(defaultValue = "ASC")
-          Direction direction)
-      throws StudyNotFoundException {
+      @Min(0) @RequestParam(defaultValue = "0") Integer pageNumber,
+      @RequestParam(required = false) String sortBy,
+      @RequestParam(defaultValue = "ASC") String direction) {
     if (projection == ProjectionType.META) {
-      HttpHeaders responseHeaders = getMetaSamplesInStudyHeaders(studyId);
-      return new ResponseEntity<>(responseHeaders, HttpStatus.OK);
-    } else {
-      List<Sample> samples =
-          sampleUseCases
-              .getAllSamplesInStudyUseCase()
-              .execute(
-                  studyId,
-                  projection,
-                  pageSize,
-                  pageNumber,
-                  sortBy == null ? null : sortBy.getOriginalValue(),
-                  direction.name());
-
-      return new ResponseEntity<>(SampleMapper.INSTANCE.toDtos(samples), HttpStatus.OK);
+      HttpHeaders headers = new HttpHeaders();
+      CountMeta meta = sampleUseCases.getMetaSamplesInStudyUseCase().execute(studyId);
+      headers.add(JsonStreamingResponseUtil.TOTAL_COUNT_HEADER, String.valueOf(meta.totalCount()));
+      return new ResponseEntity<>(headers, HttpStatus.OK);
     }
+    List<Sample> samples =
+        sampleUseCases
+            .getAllSamplesInStudyUseCase()
+            .execute(studyId, projection, pageSize, pageNumber, sortBy, direction);
+    return ResponseEntity.ok(SampleMapper.INSTANCE.toDtos(samples));
   }
 
-  @PreAuthorize(
-      "hasPermission(#studyId, 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#studyId, 'CancerStudyId', 'READ')")
   @RequestMapping(
       method = RequestMethod.GET,
       value = "/studies/{studyId}/samples/{sampleId}",
@@ -228,19 +178,13 @@ public class ColumnStoreSampleController {
       description = "OK",
       content = @Content(schema = @Schema(implementation = SampleDTO.class)))
   public ResponseEntity<SampleDTO> getSampleInStudy(
-      @Parameter(required = true, description = "Study ID e.g. acc_tcga") @PathVariable
-          String studyId,
-      @Parameter(required = true, description = "Sample ID e.g. TCGA-OR-A5J2-01") @PathVariable
-          String sampleId)
-      throws SampleNotFoundException, StudyNotFoundException {
-    return new ResponseEntity<>(
+      @PathVariable String studyId, @PathVariable String sampleId) {
+    return ResponseEntity.ok(
         SampleMapper.INSTANCE.toSampleDTO(
-            sampleUseCases.getSampleInStudyUseCase().execute(studyId, sampleId)),
-        HttpStatus.OK);
+            sampleUseCases.getSampleInStudyUseCase().execute(studyId, sampleId)));
   }
 
-  @PreAuthorize(
-      "hasPermission(#studyId, 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#studyId, 'CancerStudyId', 'READ')")
   @RequestMapping(
       method = RequestMethod.GET,
       value = "/studies/{studyId}/patients/{patientId}/samples",
@@ -251,89 +195,25 @@ public class ColumnStoreSampleController {
       description = "OK",
       content = @Content(array = @ArraySchema(schema = @Schema(implementation = SampleDTO.class))))
   public ResponseEntity<List<SampleDTO>> getAllSamplesOfPatientInStudy(
-      @Parameter(required = true, description = "Study ID e.g. acc_tcga") @PathVariable
-          String studyId,
-      @Parameter(required = true, description = "Patient ID e.g. TCGA-OR-A5J2") @PathVariable
-          String patientId,
-      @Parameter(description = "Level of detail of the response")
-          @RequestParam(defaultValue = "SUMMARY")
-          ProjectionType projection,
-      @Parameter(description = "Page size of the result list")
-          @Max(SAMPLE_MAX_PAGE_SIZE)
-          @Min(PagingConstants.MIN_PAGE_SIZE)
-          @RequestParam(defaultValue = SAMPLE_DEFAULT_PAGE_SIZE)
+      @PathVariable String studyId,
+      @PathVariable String patientId,
+      @RequestParam(defaultValue = "SUMMARY") ProjectionType projection,
+      @Max(SAMPLE_MAX_PAGE_SIZE) @Min(1) @RequestParam(defaultValue = SAMPLE_DEFAULT_PAGE_SIZE)
           Integer pageSize,
-      @Parameter(description = "Page number of the result list")
-          @Min(PagingConstants.MIN_PAGE_NUMBER)
-          @RequestParam(defaultValue = PagingConstants.DEFAULT_PAGE_NUMBER)
-          Integer pageNumber,
-      @Parameter(description = "Name of the property that the result list is sorted by")
-          @RequestParam(required = false)
-          SampleSortBy sortBy,
-      @Parameter(description = "Direction of the sort") @RequestParam(defaultValue = "ASC")
-          Direction direction)
-      throws PatientNotFoundException, StudyNotFoundException {
+      @Min(0) @RequestParam(defaultValue = "0") Integer pageNumber,
+      @RequestParam(required = false) String sortBy,
+      @RequestParam(defaultValue = "ASC") String direction) {
     if (projection == ProjectionType.META) {
-      HttpHeaders responseHeaders = getMetaSamplesOfPatientInStudyHeaders(studyId, patientId);
-      return new ResponseEntity<>(responseHeaders, HttpStatus.OK);
-    } else {
-      List<Sample> samples =
-          sampleUseCases
-              .getAllSamplesOfPatientInStudyUseCase()
-              .execute(
-                  studyId,
-                  patientId,
-                  projection,
-                  pageSize,
-                  pageNumber,
-                  sortBy == null ? null : sortBy.getOriginalValue(),
-                  direction.name());
-
-      return new ResponseEntity<>(SampleMapper.INSTANCE.toDtos(samples), HttpStatus.OK);
+      HttpHeaders headers = new HttpHeaders();
+      CountMeta meta =
+          sampleUseCases.getMetaSamplesOfPatientInStudyUseCase().execute(studyId, patientId);
+      headers.add(JsonStreamingResponseUtil.TOTAL_COUNT_HEADER, String.valueOf(meta.totalCount()));
+      return new ResponseEntity<>(headers, HttpStatus.OK);
     }
-  }
-
-  private HttpHeaders fetchMetaSamplesHeaders(SampleFilter sampleFilter) {
-    HttpHeaders httpHeaders = new HttpHeaders();
-    BaseMeta baseMeta = sampleUseCases.fetchMetaSamplesUseCase().execute(sampleFilter);
-    httpHeaders.add(HeaderKeyConstants.TOTAL_COUNT, baseMeta.getTotalCount().toString());
-
-    return httpHeaders;
-  }
-
-  private HttpHeaders getMetaSamplesHeaders(String keyword, List<String> studyIds) {
-    HttpHeaders httpHeaders = new HttpHeaders();
-    httpHeaders.add(
-        HeaderKeyConstants.TOTAL_COUNT,
+    List<Sample> samples =
         sampleUseCases
-            .getMetaSamplesUseCase()
-            .execute(keyword, studyIds)
-            .getTotalCount()
-            .toString());
-
-    return httpHeaders;
-  }
-
-  private HttpHeaders getMetaSamplesInStudyHeaders(String studyId) throws StudyNotFoundException {
-    HttpHeaders httpHeaders = new HttpHeaders();
-    httpHeaders.add(
-        HeaderKeyConstants.TOTAL_COUNT,
-        sampleUseCases.getMetaSamplesInStudyUseCase().execute(studyId).getTotalCount().toString());
-
-    return httpHeaders;
-  }
-
-  private HttpHeaders getMetaSamplesOfPatientInStudyHeaders(String studyId, String patientId)
-      throws StudyNotFoundException, PatientNotFoundException {
-    HttpHeaders httpHeaders = new HttpHeaders();
-    httpHeaders.add(
-        HeaderKeyConstants.TOTAL_COUNT,
-        sampleUseCases
-            .getMetaSamplesOfPatientInStudyUseCase()
-            .execute(studyId, patientId)
-            .getTotalCount()
-            .toString());
-
-    return httpHeaders;
+            .getAllSamplesOfPatientInStudyUseCase()
+            .execute(studyId, patientId, projection, pageSize, pageNumber, sortBy, direction);
+    return ResponseEntity.ok(SampleMapper.INSTANCE.toDtos(samples));
   }
 }

@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.cbioportal.domain.assay.usecase.GetFilteredMolecularProfilesByAlterationType;
+import org.cbioportal.domain.genomic.alteration.repository.AlterationRepository;
 import org.cbioportal.domain.profile.AlterationType;
 import org.cbioportal.domain.profile.MolecularProfile;
 import org.cbioportal.domain.studyview.StudyViewFilterContext;
-import org.cbioportal.domain.genomic.alteration.repository.AlterationRepository;
 
 abstract class AbstractAlterationCountByGeneUseCase {
 

@@ -132,8 +132,7 @@ public class JdbcClinicalEventRepository implements ClinicalEventRepository {
       int pageNumber,
       String sortBy,
       String direction) {
-    return queryClinicalEvents(
-        studyId, null, projection, pageSize, pageNumber, sortBy, direction);
+    return queryClinicalEvents(studyId, null, projection, pageSize, pageNumber, sortBy, direction);
   }
 
   @Override
@@ -147,11 +146,7 @@ public class JdbcClinicalEventRepository implements ClinicalEventRepository {
         WHERE cancer_study.cancer_study_identifier = :studyId
         SETTINGS use_query_cache = 1
         """;
-    return jdbcClient
-        .sql(sql)
-        .param("studyId", studyId)
-        .query(COUNT_META_ROW_MAPPER)
-        .single();
+    return jdbcClient.sql(sql).param("studyId", studyId).query(COUNT_META_ROW_MAPPER).single();
   }
 
   @Override
@@ -252,10 +247,7 @@ public class JdbcClinicalEventRepository implements ClinicalEventRepository {
         dataByEventId.computeIfAbsent(item.clinicalEventId(), k -> new ArrayList<>()).add(item);
       }
       return events.stream()
-          .map(
-              ev ->
-                  ev.withAttributes(
-                      dataByEventId.getOrDefault(ev.clinicalEventId(), List.of())))
+          .map(ev -> ev.withAttributes(dataByEventId.getOrDefault(ev.clinicalEventId(), List.of())))
           .toList();
     }
     return events;

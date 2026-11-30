@@ -47,8 +47,7 @@ public class GetCnaAlterationCountByGeneUseCase extends AbstractAlterationCountB
               CopyNumberCountByGene enriched =
                   item.withProfiledData(
                       meta.totalProfiledForGene(symbol), meta.panelsForGene(symbol));
-              Double qVal =
-                  gisticQValues.get(new GeneAlterationKey(symbol, item.alteration()));
+              Double qVal = gisticQValues.get(new GeneAlterationKey(symbol, item.alteration()));
               return qVal != null ? enriched.withQValue(qVal) : enriched;
             })
         .toList();

@@ -16,8 +16,7 @@ public final class AlterationEnrichmentScoreUtil {
       return 0.0;
     }
 
-    List<CountSummary> filteredCounts =
-        counts.stream().filter(c -> c.profiledCount() > 0).toList();
+    List<CountSummary> filteredCounts = counts.stream().filter(c -> c.profiledCount() > 0).toList();
 
     boolean hasInvalidGroup =
         filteredCounts.stream().anyMatch(c -> c.alteredCount() > c.profiledCount());
@@ -39,11 +38,7 @@ public final class AlterationEnrichmentScoreUtil {
 
     long[][] contingency =
         counts.stream()
-            .map(
-                c ->
-                    new long[] {
-                      c.alteredCount(), (long) c.profiledCount() - c.alteredCount()
-                    })
+            .map(c -> new long[] {c.alteredCount(), (long) c.profiledCount() - c.alteredCount()})
             .toArray(long[][]::new);
 
     ChiSquareTest chiSquareTest = new ChiSquareTest();

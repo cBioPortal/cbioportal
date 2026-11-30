@@ -18,11 +18,9 @@ public class FetchSamplesUseCase {
 
   public List<Sample> execute(SampleFilter sampleFilter, ProjectionType projection) {
     if (sampleFilter.hasSampleListIds()) {
-      return sampleRepository.fetchSamplesBySampleListIds(
-          sampleFilter.sampleListIds(), projection);
+      return sampleRepository.fetchSamplesBySampleListIds(sampleFilter.sampleListIds(), projection);
     }
     SampleFilter.ResolvedStudyAndSamples resolved = sampleFilter.resolveStudyAndSampleIds();
-    return sampleRepository.fetchSamples(
-        resolved.distinctStudyIds(), resolved.sampleIds(), projection);
+    return sampleRepository.fetchSamples(resolved.studyIds(), resolved.sampleIds(), projection);
   }
 }

@@ -157,7 +157,8 @@ public class JdbcCnaRepository implements CnaRepository {
     Map<String, Object> params = new LinkedHashMap<>();
     appendDiscreteCnaWhere(
         sql, params, molecularProfileId, sampleListId, null, entrezGeneIds, alterationTypes);
-    sql.append(" ORDER BY cna_event.entrez_gene_id ASC, cna_event.alteration ASC, sample.stable_id ASC");
+    sql.append(
+        " ORDER BY cna_event.entrez_gene_id ASC, cna_event.alteration ASC, sample.stable_id ASC");
 
     return jdbcClient
         .sql(sql.toString())
@@ -186,7 +187,8 @@ public class JdbcCnaRepository implements CnaRepository {
     Map<String, Object> params = new LinkedHashMap<>();
     appendDiscreteCnaWhere(
         sql, params, molecularProfileId, null, sampleIds, entrezGeneIds, alterationTypes);
-    sql.append(" ORDER BY cna_event.entrez_gene_id ASC, cna_event.alteration ASC, sample.stable_id ASC");
+    sql.append(
+        " ORDER BY cna_event.entrez_gene_id ASC, cna_event.alteration ASC, sample.stable_id ASC");
 
     return jdbcClient
         .sql(sql.toString())

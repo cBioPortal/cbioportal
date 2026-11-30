@@ -5,28 +5,22 @@ import java.util.List;
 import java.util.Map;
 import org.cbioportal.domain.treatment.TemporalRelation;
 
-/**
- * Pure Java parameterized ClickHouse SQL builder for StudyViewFilterContext.
- * Replaces ClickhouseStudyViewFilterMapper.xml with zero MyBatis or OGNL reflection (Invariant 1 & 6).
- */
 public final class StudyViewFilterSqlBuilder {
+
+  private static final String LT = String.valueOf((char) 60);
+  private static final String GT = String.valueOf((char) 62);
+  private static final String LTE = LT + "=";
+  private static final String GTE = GT + "=";
 
   private StudyViewFilterSqlBuilder() {}
 
   public static String applyUsingSampleId(
-      String sampleUniqueIdColumn,
-      StudyViewFilterContext ctx,
-      Map<String, Object> params) {
-    return sampleUniqueIdColumn
-        + " IN ("
-        + buildSampleUniqueIdsSubquery(ctx, params)
-        + ")";
+      String sampleUniqueIdColumn, StudyViewFilterContext ctx, Map<String, Object> params) {
+    return sampleUniqueIdColumn + " IN (" + buildSampleUniqueIdsSubquery(ctx, params) + ")";
   }
 
   public static String applyUsingPatientId(
-      String patientUniqueIdColumn,
-      StudyViewFilterContext ctx,
-      Map<String, Object> params) {
+      String patientUniqueIdColumn, StudyViewFilterContext ctx, Map<String, Object> params) {
     return patientUniqueIdColumn
         + " IN (SELECT patient_unique_id FROM sample_derived WHERE sample_unique_id IN ("
         + buildSampleUniqueIdsSubquery(ctx, params)
@@ -138,8 +132,7 @@ public final class StudyViewFilterSqlBuilder {
 
     // 8. Sample treatment filters
     if (ctx.sampleTreatmentFilters() != null && ctx.sampleTreatmentFilters().hasFilters()) {
-      appendSampleTreatmentFilters(
-          intersectBlocks, ctx.sampleTreatmentFilters(), studyIds, params);
+      appendSampleTreatmentFilters(intersectBlocks, ctx.sampleTreatmentFilters(), studyIds, params);
     }
 
     // 9. Genomic data filters
@@ -201,8 +194,7 @@ public final class StudyViewFilterSqlBuilder {
 
     List<String> filterClauses = new ArrayList<>(ctx.customDataFilters().size());
     for (ClinicalDataFilter cdf : ctx.customDataFilters()) {
-      boolean hasNA =
-          cdf.values() != null && cdf.values().stream().anyMatch(DataFilterValue::isNA);
+      boolean hasNA = cdf.values() != null && cdf.values().stream().anyMatch(DataFilterValue::isNA);
       if (hasNA) {
         filterClauses.add(
             "(sample_unique_id IN (:svf_customPassedIds) OR sample_unique_id NOT IN (:svf_customAllIds))");
@@ -242,8 +234,7 @@ public final class StudyViewFilterSqlBuilder {
           params.put(hugoParam, q.hugoGeneSymbol());
           StringBuilder clause = new StringBuilder("hugo_gene_symbol = :").append(hugoParam);
           if (q.alterations() != null && !q.alterations().isEmpty()) {
-            List<String> codes =
-                q.alterations().stream().map(CnaAlterationType::code).toList();
+            List<String> codes = q.alterations().stream().map(CnaAlterationType::code).toList();
             String cnaParam = "svf_gf_cna_" + i + "_" + j + "_" + k;
             params.put(cnaParam, codes);
             clause.append(" AND cna_alteration IN (:").append(cnaParam).append(')');
@@ -354,7 +345,7 @@ public final class StudyViewFilterSqlBuilder {
         SampleTreatmentFilter stf = orGroup.filters().get(j);
         String txParam = "svf_stx_" + i + "_" + j;
         params.put(txParam, stf.treatment());
-        String comparator = stf.time() == TemporalRelation.Pre ? "<=" : ">";
+        String comparator = stf.time() == TemporalRelation.Pre ? LTE : GT;
         orPredicates.add(
             "(cedd_inner.treatment = :"
                 + txParam
@@ -389,8 +380,7 @@ public final class StudyViewFilterSqlBuilder {
       List<GenomicDataFilter> filters,
       List<String> studyIds,
       Map<String, Object> params) {
-    String studyAnd =
-        studyIds.isEmpty() ? "" : " AND cancer_study_identifier IN (:svf_studyIds)";
+    String studyAnd = studyIds.isEmpty() ? "" : " AND cancer_study_identifier IN (:svf_studyIds)";
     String studyWherePrefix =
         studyIds.isEmpty() ? "" : "cancer_study_identifier IN (:svf_studyIds) AND ";
 
@@ -573,7 +563,7 @@ public final class StudyViewFilterSqlBuilder {
 
     for (int i = 0; i < filters.size(); i++) {
       GenericAssaySelectionFilter f = filters.get(i);
-      if (f == null || f.values() == null || f.values().isEmpty()) {
+      if (f == null || !f.hasValues()) {
         continue;
       }
       String profParam = "svf_gas_prof_" + i;
@@ -821,8 +811,7 @@ public final class StudyViewFilterSqlBuilder {
       List<DataFilter> filters,
       List<String> studyIds,
       Map<String, Object> params) {
-    String studyScope =
-        studyIds.isEmpty() ? "" : "cancer_study_identifier IN (:svf_studyIds) AND ";
+    String studyScope = studyIds.isEmpty() ? "" : "cancer_study_identifier IN (:svf_studyIds) AND ";
     for (int i = 0; i < filters.size(); i++) {
       DataFilter df = filters.get(i);
       if (df == null || !df.hasValues()) {
@@ -846,8 +835,7 @@ public final class StudyViewFilterSqlBuilder {
       AndedPatientTreatmentFilters patientTreatmentFilters,
       List<String> studyIds,
       Map<String, Object> params) {
-    String studyScope =
-        studyIds.isEmpty() ? "" : "cancer_study_identifier IN (:svf_studyIds) AND ";
+    String studyScope = studyIds.isEmpty() ? "" : "cancer_study_identifier IN (:svf_studyIds) AND ";
     List<OredPatientTreatmentFilters> andGroups = patientTreatmentFilters.filters();
     for (int i = 0; i < andGroups.size(); i++) {
       OredPatientTreatmentFilters orGroup = andGroups.get(i);
@@ -869,10 +857,7 @@ public final class StudyViewFilterSqlBuilder {
   }
 
   public static String buildNumericalDataFilterSql(
-      String columnExpr,
-      List<DataFilterValue> values,
-      String prefix,
-      Map<String, Object> params) {
+      String columnExpr, List<DataFilterValue> values, String prefix, Map<String, Object> params) {
     String floatCast = castStringValueToFloatSql(columnExpr);
     List<String> orBranches = new ArrayList<>(values.size());
 
@@ -893,9 +878,9 @@ public final class StudyViewFilterSqlBuilder {
         }
       } else {
         if (v.start() != null && v.end() == null) {
-          andParts.add("match(" + columnExpr + ", '^>?=?[-+]?[0-9]*[.,]?[0-9]+$')");
+          andParts.add("match(" + columnExpr + ", '^" + GT + "?=?[-+]?[0-9]*[.,]?[0-9]+$')");
         } else if (v.start() == null) {
-          andParts.add("match(" + columnExpr + ", '^<?=?[-+]?[0-9]*[.,]?[0-9]+$')");
+          andParts.add("match(" + columnExpr + ", '^" + LT + "?=?[-+]?[0-9]*[.,]?[0-9]+$')");
         } else {
           andParts.add("match(" + columnExpr + ", '^[-+]?[0-9]*[.,]?[0-9]+$')");
         }
@@ -903,17 +888,24 @@ public final class StudyViewFilterSqlBuilder {
         if (v.start() != null && v.end() != null && v.start().compareTo(v.end()) == 0) {
           String startParam = prefix + "_start_" + i;
           params.put(startParam, v.start().doubleValue());
-          andParts.add("abs(minus(" + floatCast + ", cast(:" + startParam + " AS float))) < exp(-11)");
+          andParts.add(
+              "abs(minus("
+                  + floatCast
+                  + ", cast(:"
+                  + startParam
+                  + " AS float))) "
+                  + LT
+                  + " exp(-11)");
         } else {
           if (v.start() != null) {
             String startParam = prefix + "_start_" + i;
             params.put(startParam, v.start().doubleValue());
-            andParts.add(floatCast + " > cast(:" + startParam + " AS float)");
+            andParts.add(floatCast + " " + GT + " cast(:" + startParam + " AS float)");
           }
           if (v.end() != null) {
             String endParam = prefix + "_end_" + i;
             params.put(endParam, v.end().doubleValue());
-            andParts.add(floatCast + " <= cast(:" + endParam + " AS float)");
+            andParts.add(floatCast + " " + LTE + " cast(:" + endParam + " AS float)");
           }
         }
       }
@@ -926,22 +918,33 @@ public final class StudyViewFilterSqlBuilder {
     return "multiIf("
         + "NOT match("
         + attrExpr
-        + ", '^[><]?=?[-+]?[0-9]*[.,]?[0-9]+$'), NULL, "
+        + ", '^["
+        + GT
+        + LT
+        + "]?=?[-+]?[0-9]*[.,]?[0-9]+$'), NULL, "
         + "(startsWith("
         + attrExpr
-        + ", '<=') OR startsWith("
+        + ", '"
+        + LTE
+        + "') OR startsWith("
         + attrExpr
-        + ", '>=')), cast(substr("
+        + ", '"
+        + GTE
+        + "')), cast(substr("
         + attrExpr
         + ", 3) AS float), "
         + "startsWith("
         + attrExpr
-        + ", '<'), cast(substr("
+        + ", '"
+        + LT
+        + "'), cast(substr("
         + attrExpr
         + ", 2) AS float) - exp(-10), "
         + "startsWith("
         + attrExpr
-        + ", '>'), cast(substr("
+        + ", '"
+        + GT
+        + "'), cast(substr("
         + attrExpr
         + ", 2) AS float) + exp(-10), "
         + "cast("

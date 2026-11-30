@@ -25,8 +25,7 @@ public interface GeneRepository {
 
   List<Gene> getGenesByHugoGeneSymbol(String hugoGeneSymbol);
 
-  List<Gene> getGenesByEntrezGeneIds(
-      Collection<Integer> entrezGeneIds, ProjectionType projection);
+  List<Gene> getGenesByEntrezGeneIds(Collection<Integer> entrezGeneIds, ProjectionType projection);
 
   CountMeta getMetaGenesByEntrezGeneIds(Collection<Integer> entrezGeneIds);
 

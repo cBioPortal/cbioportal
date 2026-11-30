@@ -2,7 +2,7 @@ package org.cbioportal.application.rest.mapper;
 
 import java.util.List;
 import org.cbioportal.application.rest.response.CancerStudyMetadataDTO;
-import org.cbioportal.domain.cancerstudy.CancerStudyMetadata;
+import org.cbioportal.domain.study.CancerStudyMetadata;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
@@ -15,7 +15,6 @@ public interface CancerStudyMetadataMapper {
   @Mapping(target = "studyId", source = "cancerStudyIdentifier")
   @Mapping(target = "cancerTypeId", source = "typeOfCancerId")
   @Mapping(target = "cancerType", source = "typeOfCancer")
-  // TODO: ReadPermission needs to be implemented
   @Mapping(target = "readPermission", source = "publicStudy")
   CancerStudyMetadataDTO toDto(CancerStudyMetadata cancerStudyMetadata);
 

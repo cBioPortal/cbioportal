@@ -1,8 +1,6 @@
 package org.cbioportal.domain.studyview;
 
-/**
- * Pure domain replacement for org.cbioportal.legacy.model.CNA.
- */
+/** Pure domain replacement for org.cbioportal.legacy.model.CNA. */
 public enum CnaAlterationType {
   HOMDEL("-2"),
   HETLOSS("-1"),

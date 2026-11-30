@@ -434,7 +434,10 @@ public class JdbcSampleRepository implements SampleRepository {
     if (sampleIds == null && studyIds != null && !studyIds.isEmpty()) {
       params.put("studyIds", studyIds);
       predicates.add("sample_derived.cancer_study_identifier IN (:studyIds)");
-    } else if (sampleIds != null && !sampleIds.isEmpty() && studyIds != null && !studyIds.isEmpty()) {
+    } else if (sampleIds != null
+        && !sampleIds.isEmpty()
+        && studyIds != null
+        && !studyIds.isEmpty()) {
       Set<String> distinctStudies = new LinkedHashSet<>(studyIds);
       if (distinctStudies.size() == 1) {
         params.put("singleStudyId", distinctStudies.iterator().next());
@@ -482,8 +485,7 @@ public class JdbcSampleRepository implements SampleRepository {
       int pageNumber) {
     if (keyword != null && !keyword.isBlank()) {
       params.put("kwPrefix", keyword.trim() + "%");
-      sql.append(
-          " ORDER BY if(sample_stable_id ILIKE :kwPrefix, 0, 1), sample_stable_id ASC");
+      sql.append(" ORDER BY if(sample_stable_id ILIKE :kwPrefix, 0, 1), sample_stable_id ASC");
     } else if (sortBy != null && !sortBy.isBlank() && projection != ProjectionType.ID) {
       String safeCol = CohortSortField.resolveSampleSortColumn(sortBy);
       String safeDir = "DESC".equalsIgnoreCase(direction) ? "DESC" : "ASC";

@@ -395,7 +395,11 @@ public class JdbcGenericAssayRepository implements GenericAssayRepository {
     appendSearchPredicate(sql, params, "", searchTerm);
     sql.append(" SETTINGS use_query_cache = 1");
 
-    return jdbcClient.sql(sql.toString()).params(params).query((rs, rowNum) -> rs.getInt(1)).single();
+    return jdbcClient
+        .sql(sql.toString())
+        .params(params)
+        .query((rs, rowNum) -> rs.getInt(1))
+        .single();
   }
 
   @Override
@@ -467,7 +471,11 @@ public class JdbcGenericAssayRepository implements GenericAssayRepository {
     appendSearchPredicate(sql, params, "gam.", searchTerm);
     sql.append(" SETTINGS use_query_cache = 1");
 
-    return jdbcClient.sql(sql.toString()).params(params).query((rs, rowNum) -> rs.getInt(1)).single();
+    return jdbcClient
+        .sql(sql.toString())
+        .params(params)
+        .query((rs, rowNum) -> rs.getInt(1))
+        .single();
   }
 
   private static String buildProfileLevelCte(
@@ -478,8 +486,7 @@ public class JdbcGenericAssayRepository implements GenericAssayRepository {
                 + "WHERE patient_level = 1 AND endsWith(stable_id, concat('_', :ga_profileType))");
     List<String> studies = ctx.effectiveStudyIds();
     if (!studies.isEmpty()) {
-      List<String> qualifiedProfileIds =
-          studies.stream().map(s -> s + "_" + profileType).toList();
+      List<String> qualifiedProfileIds = studies.stream().map(s -> s + "_" + profileType).toList();
       params.put("ga_qualifiedProfileIds", qualifiedProfileIds);
       cte.append(" AND stable_id IN (:ga_qualifiedProfileIds)");
     }

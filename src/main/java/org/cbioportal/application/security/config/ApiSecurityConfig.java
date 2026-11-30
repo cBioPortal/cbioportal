@@ -5,6 +5,7 @@ import org.cbioportal.application.security.token.RestAuthenticationEntryPoint;
 import org.cbioportal.application.security.util.ClaimRoleExtractorUtil;
 import org.cbioportal.application.security.util.GrantedAuthorityUtil;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -17,10 +18,14 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 
 @Configuration
+@ConditionalOnProperty(name = "authenticate", havingValue = "true")
 public class ApiSecurityConfig {
 
   @Value("${spring.security.oauth2.client.jwt-roles-path:resource_access::cbioportal::roles}")
@@ -34,6 +39,7 @@ public class ApiSecurityConfig {
     http.csrf(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
         .securityMatcher("/api/**", "/webservice.do")
+        .requestCache(cache -> cache.requestCache(new NullRequestCache()))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
@@ -55,8 +61,7 @@ public class ApiSecurityConfig {
                 oauth2
                     .authenticationEntryPoint(restAuthenticationEntryPoint)
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
-        .exceptionHandling(
-            eh -> eh.authenticationEntryPoint(restAuthenticationEntryPoint));
+        .exceptionHandling(eh -> eh.authenticationEntryPoint(restAuthenticationEntryPoint));
 
     return http.build();
   }
@@ -79,5 +84,17 @@ public class ApiSecurityConfig {
   @Bean
   public RestAuthenticationEntryPoint restAuthenticationEntryPoint() {
     return new RestAuthenticationEntryPoint();
+  }
+
+  @Bean
+  public JwtDecoder jwtDecoder(
+      @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri:}") String jwkSetUri) {
+    if (jwkSetUri == null || jwkSetUri.isBlank()) {
+      // Fallback or default decoder configuration if needed
+      return NimbusJwtDecoder.withJwkSetUri(
+              "https://your-auth-server.com/realms/your-realm/protocol/openid-connect/certs")
+          .build();
+    }
+    return NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
   }
 }

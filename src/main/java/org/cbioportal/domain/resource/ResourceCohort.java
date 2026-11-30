@@ -7,9 +7,7 @@ import java.util.function.Function;
 import org.cbioportal.domain.cohort.PatientIdentifier;
 import org.cbioportal.domain.cohort.SampleIdentifier;
 
-/**
- * Turns (studyId, stableId) identifier pairs into the two array forms the resource SQL needs.
- */
+/** Turns (studyId, stableId) identifier pairs into the two array forms the resource SQL needs. */
 final class ResourceCohort {
 
   private ResourceCohort() {}

@@ -27,7 +27,8 @@ public record AlterationFilter(
         || mutationEventTypes.isEmpty()
         || Boolean.TRUE.equals(mutationEventTypes.get(MutationEventType.any))
         || mutationEventTypes.entrySet().stream()
-            .allMatch(e -> e.getKey() == MutationEventType.any || Boolean.TRUE.equals(e.getValue()))) {
+            .allMatch(
+                e -> e.getKey() == MutationEventType.any || Boolean.TRUE.equals(e.getValue()))) {
       return SelectionCriteria.all();
     }
     if (Boolean.TRUE.equals(mutationEventTypes.get(MutationEventType.other))) {

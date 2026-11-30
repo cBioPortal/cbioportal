@@ -50,14 +50,20 @@ public enum CohortSortField {
   }
 
   public static String resolveSampleSortColumn(String sortBy) {
-    return sortBy == null ? "sample_stable_id" : SAMPLE_SORT_MAP.getOrDefault(sortBy, "sample_stable_id");
+    return sortBy == null
+        ? "sample_stable_id"
+        : SAMPLE_SORT_MAP.getOrDefault(sortBy, "sample_stable_id");
   }
 
   public static String resolvePatientSortColumn(String sortBy) {
-    return sortBy == null ? "patient.stable_id" : PATIENT_SORT_MAP.getOrDefault(sortBy, "patient.stable_id");
+    return sortBy == null
+        ? "patient.stable_id"
+        : PATIENT_SORT_MAP.getOrDefault(sortBy, "patient.stable_id");
   }
 
   public static String resolveSampleListSortColumn(String sortBy) {
-    return sortBy == null ? "sample_list.stable_id" : SAMPLE_LIST_SORT_MAP.getOrDefault(sortBy, "sample_list.stable_id");
+    return sortBy == null
+        ? "sample_list.stable_id"
+        : SAMPLE_LIST_SORT_MAP.getOrDefault(sortBy, "sample_list.stable_id");
   }
 }

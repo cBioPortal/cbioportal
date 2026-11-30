@@ -2,7 +2,7 @@ package org.cbioportal.application.file.export;
 
 import java.io.BufferedOutputStream;
 import org.cbioportal.application.file.export.exporters.ExportDetails;
-import org.cbioportal.application.file.export.services.VirtualStudyExportDecoratorService;
+import org.cbioportal.application.file.export.services.ExportService;
 import org.cbioportal.application.file.export.services.ZipOutputStreamWriterService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
@@ -14,19 +14,16 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
-// How to have only one conditional on property in the config only
-// https://stackoverflow.com/questions/62355615/define-a-spring-restcontroller-via-java-configuration
 @ConditionalOnProperty(name = "feature.study.export", havingValue = "true")
 public class ExportController {
 
-  private final VirtualStudyExportDecoratorService exportService;
+  private final ExportService exportService;
 
-  public ExportController(VirtualStudyExportDecoratorService exportService) {
+  public ExportController(ExportService exportService) {
     this.exportService = exportService;
   }
 
-  @PreAuthorize(
-      "hasPermission(#studyId, 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#studyId, 'CancerStudyId', 'READ')")
   @GetMapping("/export/study/{studyId}.zip")
   public ResponseEntity<StreamingResponseBody> downloadStudyData(@PathVariable String studyId) {
     if (!exportService.isStudyExportable(studyId)) {

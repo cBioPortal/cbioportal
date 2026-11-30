@@ -1,11 +1,7 @@
 package org.cbioportal.domain.common;
 
 public record SortAndSearchCriteria(
-    String searchTerm,
-    String sortField,
-    String sortOrder,
-    int pageNumber,
-    int pageSize) {
+    String searchTerm, String sortField, String sortOrder, int pageNumber, int pageSize) {
 
   public static final SortAndSearchCriteria NONE =
       new SortAndSearchCriteria(null, null, "ASC", 0, 0);

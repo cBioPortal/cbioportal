@@ -5,9 +5,9 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Lightweight per-query string interner for low-cardinality columns
- * (studyId, clinicalAttributeId, molecularProfileId, hugoSymbol).
- * Avoids global String.intern() lock contention while eliminating duplicate heap allocations.
+ * Lightweight per-query string interner for low-cardinality columns (studyId, clinicalAttributeId,
+ * molecularProfileId, hugoSymbol). Avoids global String.intern() lock contention while eliminating
+ * duplicate heap allocations.
  */
 public final class StringDeduplicator {
 

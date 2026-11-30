@@ -3,13 +3,8 @@ package org.cbioportal.domain.studyview;
 import java.io.Serializable;
 import java.util.List;
 
-/**
- * Immutable domain replacement for org.cbioportal.legacy.model.util.Select<T>.
- */
-public record SelectionCriteria<T>(
-    boolean hasAll,
-    boolean inverse,
-    List<T> values)
+/** Immutable domain replacement for org.cbioportal.legacy.model.util.Select<T>. */
+public record SelectionCriteria<T>(boolean hasAll, boolean inverse, List<T> values)
     implements Serializable {
 
   public static <T> SelectionCriteria<T> all() {

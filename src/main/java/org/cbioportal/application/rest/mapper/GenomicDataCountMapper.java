@@ -2,7 +2,7 @@ package org.cbioportal.application.rest.mapper;
 
 import java.util.List;
 import org.cbioportal.application.rest.response.GenomicDataCountDTO;
-import org.cbioportal.legacy.model.GenomicDataCount;
+import org.cbioportal.domain.genomic.count.GenomicDataCount;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
 

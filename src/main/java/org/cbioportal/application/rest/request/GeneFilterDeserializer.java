@@ -9,12 +9,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.cbioportal.legacy.model.CNA;
-import org.cbioportal.legacy.model.GeneFilter;
-import org.cbioportal.legacy.model.GeneFilterQuery;
+import org.cbioportal.domain.studyview.CnaAlterationType;
+import org.cbioportal.domain.studyview.GeneFilter;
+import org.cbioportal.domain.studyview.GeneFilterQuery;
 
 public class GeneFilterDeserializer extends JsonDeserializer<GeneFilter> {
 
@@ -23,23 +23,22 @@ public class GeneFilterDeserializer extends JsonDeserializer<GeneFilter> {
       throws IOException {
     ObjectCodec codec = parser.getCodec();
     JsonNode root = codec.readTree(parser);
-    GeneFilter geneFilter = new GeneFilter();
 
+    Set<String> molecularProfileIds = new LinkedHashSet<>();
     JsonNode molecularProfileIdsNode = root.get("molecularProfileIds");
     if (molecularProfileIdsNode != null && molecularProfileIdsNode.isArray()) {
-      Set<String> molecularProfileIds = new HashSet<>();
       for (JsonNode item : molecularProfileIdsNode) {
         molecularProfileIds.add(item.asText());
       }
-      geneFilter.setMolecularProfileIds(molecularProfileIds);
     }
 
+    List<List<GeneFilterQuery>> geneQueries = List.of();
     JsonNode geneQueriesNode = root.get("geneQueries");
     if (geneQueriesNode != null && geneQueriesNode.isArray()) {
-      geneFilter.setGeneQueries(parseGeneQueries((ArrayNode) geneQueriesNode, codec, context));
+      geneQueries = parseGeneQueries((ArrayNode) geneQueriesNode, codec, context);
     }
 
-    return geneFilter;
+    return new GeneFilter(Set.copyOf(molecularProfileIds), geneQueries);
   }
 
   private List<List<GeneFilterQuery>> parseGeneQueries(
@@ -61,9 +60,9 @@ public class GeneFilterDeserializer extends JsonDeserializer<GeneFilter> {
               context.getParser(), "Gene query entry must be a string or object");
         }
       }
-      groups.add(group);
+      groups.add(List.copyOf(group));
     }
-    return groups;
+    return List.copyOf(groups);
   }
 
   private GeneFilterQuery parseLegacyGeneQuery(
@@ -77,13 +76,12 @@ public class GeneFilterDeserializer extends JsonDeserializer<GeneFilter> {
       throw JsonMappingException.from(
           context.getParser(), "Cannot parse gene query string: '" + geneQueryString + "'");
     }
-    List<CNA> alterations = new ArrayList<>();
-    for (int i = 1; i < parts.length; i++) {
+    List<CnaAlterationType> alterations = new ArrayList<>();
+    for (int i = 1; i != parts.length; i++) {
       for (String token : parts[i].trim().split("\\s+")) {
         if (!token.isEmpty()) {
-          try {
-            alterations.add(CNA.valueOf(token.toUpperCase()));
-          } catch (IllegalArgumentException e) {
+          CnaAlterationType cna = CnaAlterationType.fromCodeOrName(token.toUpperCase());
+          if (cna == null) {
             throw JsonMappingException.from(
                 context.getParser(),
                 "Invalid CNA token '"
@@ -92,12 +90,11 @@ public class GeneFilterDeserializer extends JsonDeserializer<GeneFilter> {
                     + geneQueryString
                     + "'");
           }
+          alterations.add(cna);
         }
       }
     }
-    GeneFilterQuery query = new GeneFilterQuery();
-    query.setHugoGeneSymbol(hugoGeneSymbol);
-    query.setAlterations(alterations.isEmpty() ? null : alterations);
-    return query;
+    return GeneFilterQuery.simple(
+        hugoGeneSymbol, alterations.isEmpty() ? null : List.copyOf(alterations));
   }
 }

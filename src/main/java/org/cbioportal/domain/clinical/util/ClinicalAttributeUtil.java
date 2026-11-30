@@ -58,8 +58,8 @@ public final class ClinicalAttributeUtil {
   }
 
   /**
-   * Normalizes boolean-like or case-variant categorical values (e.g., TRUE/True/true) into a
-   * single bucket per attribute.
+   * Normalizes boolean-like or case-variant categorical values (e.g., TRUE/True/true) into a single
+   * bucket per attribute.
    */
   public static List<ClinicalDataCount> normalizeDataCounts(List<ClinicalDataCount> counts) {
     if (counts == null || counts.isEmpty()) {
@@ -110,8 +110,7 @@ public final class ClinicalAttributeUtil {
     for (ClinicalAttribute attr : attributes) {
       String attrId = attr.attrId();
       if (!presentAttrIds.contains(attrId) && added.add(attrId)) {
-        int naCount =
-            patientOnlySet.contains(attrId) ? filteredPatientCount : filteredSampleCount;
+        int naCount = patientOnlySet.contains(attrId) ? filteredPatientCount : filteredSampleCount;
         if (naCount > 0) {
           merged.add(
               new ClinicalDataCountItem(
@@ -141,8 +140,7 @@ public final class ClinicalAttributeUtil {
     }
     List<ClinicalDataCountItem> result = new ArrayList<>(countsByAttr.size());
     for (Map.Entry<String, List<ClinicalDataCount>> entry : countsByAttr.entrySet()) {
-      result.add(
-          new ClinicalDataCountItem(entry.getKey(), normalizeDataCounts(entry.getValue())));
+      result.add(new ClinicalDataCountItem(entry.getKey(), normalizeDataCounts(entry.getValue())));
     }
     return List.copyOf(result);
   }

@@ -18,8 +18,7 @@ public class GetSampleClinicalDataUseCase {
 
   public List<ClinicalData> execute(
       StudyViewFilterContext studyViewFilterContext, List<String> filteredAttributes) {
-    return clinicalDataRepository.getSampleClinicalData(
-        studyViewFilterContext, filteredAttributes);
+    return clinicalDataRepository.getSampleClinicalData(studyViewFilterContext, filteredAttributes);
   }
 
   public Stream<ClinicalData> stream(

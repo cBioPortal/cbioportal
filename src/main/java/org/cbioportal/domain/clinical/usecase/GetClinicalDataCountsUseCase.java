@@ -62,10 +62,7 @@ public class GetClinicalDataCountsUseCase {
       int filteredPatientCount = getFilteredPatientCountUseCase.execute(studyViewFilterContext);
       normalized =
           ClinicalAttributeUtil.addClinicalDataCountsForMissingAttributes(
-              normalized,
-              filteredClinicalAttributes,
-              filteredSampleCount,
-              filteredPatientCount);
+              normalized, filteredClinicalAttributes, filteredSampleCount, filteredPatientCount);
     }
 
     return ClinicalAttributeUtil.mergeClinicalDataCounts(normalized);

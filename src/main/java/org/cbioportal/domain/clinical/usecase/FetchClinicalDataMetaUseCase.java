@@ -14,8 +14,7 @@ public class FetchClinicalDataMetaUseCase {
     this.clinicalDataRepository = clinicalDataRepository;
   }
 
-  public int execute(
-      ClinicalDataMultiStudyFilter filter, ClinicalDataType clinicalDataType) {
+  public int execute(ClinicalDataMultiStudyFilter filter, ClinicalDataType clinicalDataType) {
     return clinicalDataRepository.fetchClinicalDataMeta(
         filter.compositeUniqueIds(),
         filter.attributeIds(),

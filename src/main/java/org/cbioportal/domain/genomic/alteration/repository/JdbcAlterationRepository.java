@@ -293,9 +293,7 @@ public class JdbcAlterationRepository implements AlterationRepository {
 
   @Override
   public List<EntityToPanel> getEntityToGenePanels(
-      List<String> entityUniqueIds,
-      List<String> profileIds,
-      EnrichmentType enrichmentType) {
+      List<String> entityUniqueIds, List<String> profileIds, EnrichmentType enrichmentType) {
     if (entityUniqueIds == null
         || entityUniqueIds.isEmpty()
         || profileIds == null
@@ -363,11 +361,7 @@ public class JdbcAlterationRepository implements AlterationRepository {
 
   @Override
   public List<MutSigResult> getSignificantlyMutatedGenes(
-      String studyId,
-      int pageSize,
-      int pageNumber,
-      String sortBy,
-      String direction) {
+      String studyId, int pageSize, int pageNumber, String sortBy, String direction) {
     StringBuilder sql =
         new StringBuilder(
             """

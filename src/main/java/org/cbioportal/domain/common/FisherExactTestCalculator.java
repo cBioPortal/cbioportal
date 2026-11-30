@@ -51,10 +51,7 @@ public final class FisherExactTestCalculator {
     int b = row1 - x;
     int c = col1 - x;
     int d = row2 - c;
-    return (logFactorial(row1)
-            + logFactorial(row2)
-            + logFactorial(col1)
-            + logFactorial(col2))
+    return (logFactorial(row1) + logFactorial(row2) + logFactorial(col1) + logFactorial(col2))
         - (logFactorial(total)
             + logFactorial(x)
             + logFactorial(b)

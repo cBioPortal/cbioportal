@@ -4,10 +4,7 @@ import java.io.Serializable;
 import java.util.List;
 
 public record GenericAssayDataFilter(
-    String stableId,
-    String profileType,
-    List<DataFilterValue> values)
-    implements Serializable {
+    String stableId, String profileType, List<DataFilterValue> values) implements Serializable {
 
   public boolean hasValues() {
     return values != null && !values.isEmpty();

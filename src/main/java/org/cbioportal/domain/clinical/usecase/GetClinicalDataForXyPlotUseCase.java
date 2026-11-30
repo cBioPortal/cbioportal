@@ -67,8 +67,7 @@ public class GetClinicalDataForXyPlotUseCase {
     Map<String, Map<String, List<Sample>>> patientToSamples =
         samples.stream()
             .collect(
-                Collectors.groupingBy(
-                    Sample::patientId, Collectors.groupingBy(Sample::studyId)));
+                Collectors.groupingBy(Sample::patientId, Collectors.groupingBy(Sample::studyId)));
 
     List<ClinicalData> converted = new ArrayList<>();
     for (ClinicalData d : patientClinicalDataList) {

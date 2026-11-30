@@ -39,7 +39,6 @@ public class StudyAvailabilityConfig {
    */
   private static final List<String> CONTROLLER_PACKAGES =
       List.of(
-          "org.cbioportal.legacy.web",
           "org.cbioportal.application.rest.vcolumnstore",
           "org.cbioportal.application.file.export",
           "org.cbioportal.application.seo");

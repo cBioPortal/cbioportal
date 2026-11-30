@@ -1,7 +1,7 @@
 package org.cbioportal.application.rest.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.cbioportal.domain.sample.SampleType;
+import org.cbioportal.domain.cohort.SampleType;
 
 @Schema(name = "Sample", description = "Represents a sample")
 public record SampleDTO(

@@ -12,8 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Bounded in-process 60-second TTL Caffeine cache for study permission metadata.
- * Replaces legacy CacheMapUtil and distributed caches (Invariant 9 & 10).
+ * Bounded in-process 60-second TTL Caffeine cache for study permission metadata. Replaces legacy
+ * CacheMapUtil and distributed caches (Invariant 9 & 10).
  */
 @Component
 public class StudySecurityMetadataCache {

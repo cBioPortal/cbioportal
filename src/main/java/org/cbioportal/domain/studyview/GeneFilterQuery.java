@@ -17,8 +17,7 @@ public record GeneFilterQuery(
     boolean includeUnknownStatus)
     implements Serializable {
 
-  public static GeneFilterQuery simple(
-      String hugoGeneSymbol, List<CnaAlterationType> alterations) {
+  public static GeneFilterQuery simple(String hugoGeneSymbol, List<CnaAlterationType> alterations) {
     return new GeneFilterQuery(
         hugoGeneSymbol,
         null,

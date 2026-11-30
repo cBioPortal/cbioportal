@@ -2,9 +2,7 @@ package org.cbioportal.domain.study;
 
 import java.util.Map;
 
-/**
- * Whitelist of legal ORDER BY columns for ClickHouse study queries (Invariant 6).
- */
+/** Whitelist of legal ORDER BY columns for ClickHouse study queries (Invariant 6). */
 public enum StudySortField {
   STUDY_ID("studyId", "cs.cancer_study_identifier"),
   CANCER_STUDY_IDENTIFIER("cancerStudyIdentifier", "cs.cancer_study_identifier"),

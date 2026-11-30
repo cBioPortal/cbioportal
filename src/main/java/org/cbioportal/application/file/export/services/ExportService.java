@@ -6,7 +6,6 @@ import org.cbioportal.application.file.export.exporters.Exporter;
 import org.cbioportal.application.file.model.CancerStudyMetadata;
 import org.cbioportal.application.file.utils.FileWriterFactory;
 import org.cbioportal.application.security.CancerStudyPermissionEvaluator;
-import org.cbioportal.legacy.utils.security.AccessLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,15 +38,14 @@ public class ExportService implements Exporter {
         && (authentication == null
             || cancerStudyPermissionEvaluator == null
             || cancerStudyPermissionEvaluator.hasPermission(
-                authentication, studyId, "CancerStudyId", AccessLevel.READ));
+                authentication, studyId, "CancerStudyId", "READ"));
   }
 
   @Transactional(readOnly = true)
-  @PreAuthorize(
-      "hasPermission(#exportDetails.studyId, 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#exportDetails.studyId, 'CancerStudyId', 'READ')")
   @Override
   public boolean exportData(FileWriterFactory fileWriterFactory, ExportDetails exportDetails) {
-    boolean atLeastOneDataFileExportedSuccesfully = false;
+    boolean atLeastOneDataFileExportedSuccessfully = false;
     for (Exporter exporter : exporters) {
       try {
         LOG.debug(
@@ -60,7 +58,7 @@ public class ExportService implements Exporter {
             exportedDataType ? "Exported" : "No data exported",
             exportDetails.getStudyId(),
             exporter.getClass().getSimpleName());
-        atLeastOneDataFileExportedSuccesfully |= exportedDataType;
+        atLeastOneDataFileExportedSuccessfully |= exportedDataType;
       } catch (Exception e) {
         LOG.error(
             "Error exporting data for study {}: {}. The file will be intentionally corrupted.",
@@ -70,6 +68,6 @@ public class ExportService implements Exporter {
         fileWriterFactory.fail(e);
       }
     }
-    return atLeastOneDataFileExportedSuccesfully;
+    return atLeastOneDataFileExportedSuccessfully;
   }
 }

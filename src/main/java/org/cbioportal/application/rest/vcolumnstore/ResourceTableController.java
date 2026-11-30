@@ -17,7 +17,6 @@ import org.cbioportal.domain.resource.ResourceTabsRequest;
 import org.cbioportal.domain.resource.usecase.GetResourceTableDataUseCase;
 import org.cbioportal.domain.resource.usecase.GetResourceTableMetadataUseCase;
 import org.cbioportal.domain.resource.usecase.GetResourceTableTabsUseCase;
-import org.cbioportal.legacy.web.config.annotation.InternalApi;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
-@InternalApi
 @RestController
 @RequestMapping("/api")
 @Tag(name = "Resource Table", description = "Server-side paginated resource table endpoints")
@@ -46,13 +44,7 @@ public class ResourceTableController {
   }
 
   @Hidden
-  // Authorizes off the request body rather than the "involvedCancerStudies" request attribute.
-  // InvolvedCancerStudyExtractorInterceptor skips this whole controller package -- column-store
-  // endpoints authorize themselves -- so that attribute is never populated here and would always
-  // be null, which hasPermission() denies. Safe navigation keeps a missing body a denial rather
-  // than a 500. studyIds() is a record accessor, so it is called rather than read as a property.
-  @PreAuthorize(
-      "hasPermission(#request?.studyIds(), 'Collection<CancerStudyId>', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#request?.studyIds(), 'Collection<CancerStudyId>', 'READ')")
   @RequestMapping(
       value = "/resource-table/tabs/fetch",
       method = RequestMethod.POST,
@@ -65,14 +57,11 @@ public class ResourceTableController {
       content = @Content(schema = @Schema(implementation = ResourceTableTab.class)))
   public ResponseEntity<List<ResourceTableTab>> fetchResourceTableTabs(
       @Valid @RequestBody(required = false) ResourceTabsRequest request) {
-    List<ResourceTableTab> result = getTabsUseCase.execute(request);
-    return ResponseEntity.ok(result);
+    return ResponseEntity.ok(getTabsUseCase.execute(request));
   }
 
   @Hidden
-  // See fetchResourceTableTabs above for why this authorizes off the body.
-  @PreAuthorize(
-      "hasPermission(#query?.studyIds(), 'Collection<CancerStudyId>', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#query?.studyIds(), 'Collection<CancerStudyId>', 'READ')")
   @RequestMapping(
       value = "/resource-table/query/fetch",
       method = RequestMethod.POST,
@@ -90,20 +79,13 @@ public class ResourceTableController {
   }
 
   @Hidden
-  // See fetchResourceTableTabs above for why this authorizes off the body.
-  @PreAuthorize(
-      "hasPermission(#query?.studyIds(), 'Collection<CancerStudyId>', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+  @PreAuthorize("hasPermission(#query?.studyIds(), 'Collection<CancerStudyId>', 'READ')")
   @RequestMapping(
       value = "/resource-table/metadata/fetch",
       method = RequestMethod.POST,
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  @Operation(
-      summary = "Fetch the resource table's columns, filter options and counts",
-      description =
-          "Everything that does not change as the user pages. Fetch once per study, resource,"
-              + " cohort, search and filter combination and reuse it across pages; pageNumber and"
-              + " pageSize in the request are ignored.")
+  @Operation(summary = "Fetch the resource table's columns, filter options and counts")
   @ApiResponse(
       responseCode = "200",
       description = "OK",

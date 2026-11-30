@@ -9,9 +9,6 @@ import java.util.Set;
 import org.cbioportal.domain.cohort.SampleIdentifier;
 import org.cbioportal.domain.profile.MolecularProfile;
 
-/**
- * Pure domain factory building StudyViewFilterContext without DataSource enums or legacy utilities.
- */
 public final class StudyViewFilterFactory {
 
   private StudyViewFilterFactory() {}

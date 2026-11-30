@@ -1,13 +1,9 @@
 package org.cbioportal.application.file.export;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.List;
 import java.util.Optional;
-import java.util.Properties;
-import javax.sql.DataSource;
 import org.cbioportal.application.file.export.exporters.CancerStudyMetadataExporter;
 import org.cbioportal.application.file.export.exporters.CancerTypeDataTypeExporter;
 import org.cbioportal.application.file.export.exporters.CaseListsExporter;
@@ -40,26 +36,17 @@ import org.cbioportal.application.file.export.repositories.CnaSegmentRepository;
 import org.cbioportal.application.file.export.repositories.GenePanelMatrixRepository;
 import org.cbioportal.application.file.export.repositories.GeneticProfileDataRepository;
 import org.cbioportal.application.file.export.repositories.GeneticProfileRepository;
+import org.cbioportal.application.file.export.repositories.JdbcCancerStudyMetadataExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcCaseListMetadataExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcClinicalAttributeDataExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcCnaSegmentExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcGenePanelMatrixExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcGeneticProfileDataExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcGeneticProfileExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcMafRecordExportRepository;
+import org.cbioportal.application.file.export.repositories.JdbcSVExportRepository;
 import org.cbioportal.application.file.export.repositories.MafRecordRepository;
 import org.cbioportal.application.file.export.repositories.SVRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.CancerStudyMetadataMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.CancerStudyMetadataMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.CaseListMetadataMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.CaseListMetadataMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.ClinicalAttributeDataMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.ClinicalAttributeDataMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.CnaSegmentMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.CnaSegmentMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.GenePanelMatrixMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.GenePanelMatrixMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.GeneticProfileDataMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.GeneticProfileDataMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.GeneticProfileMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.GeneticProfileMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.MafRecordMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.MafRecordMyBatisRepository;
-import org.cbioportal.application.file.export.repositories.mybatis.SVMapper;
-import org.cbioportal.application.file.export.repositories.mybatis.SVMyBatisRepository;
 import org.cbioportal.application.file.export.services.CancerStudyMetadataService;
 import org.cbioportal.application.file.export.services.CaseListMetadataService;
 import org.cbioportal.application.file.export.services.ClinicalAttributeDataService;
@@ -70,35 +57,32 @@ import org.cbioportal.application.file.export.services.GeneticProfileDataService
 import org.cbioportal.application.file.export.services.GeneticProfileService;
 import org.cbioportal.application.file.export.services.MafRecordService;
 import org.cbioportal.application.file.export.services.StructuralVariantService;
-import org.cbioportal.application.file.export.services.VirtualStudyExportDecoratorService;
 import org.cbioportal.application.security.CancerStudyPermissionEvaluator;
-import org.cbioportal.legacy.service.VirtualStudyService;
-import org.mybatis.spring.SqlSessionFactoryBean;
-import org.mybatis.spring.annotation.MapperScan;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.Resource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.servlet.config.annotation.AsyncSupportConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 @ConditionalOnProperty(name = "feature.study.export", havingValue = "true")
-@MapperScan(
-    basePackages = "org.cbioportal.application.file.export.repositories.mybatis",
-    sqlSessionFactoryRef = "exportSqlSessionFactory")
 public class ExportConfig implements WebMvcConfigurer {
 
+  @Value("${feature.study.export.timeout_ms:600000}")
+  private long timeoutMs;
+
+  @Override
+  public void configureAsyncSupport(AsyncSupportConfigurer configurer) {
+    configurer.setDefaultTimeout(timeoutMs);
+  }
+
   @Bean
-  public CancerStudyMetadataRepository cancerStudyMetadataRepository(
-      CancerStudyMetadataMapper cancerStudyMetadataMapper) {
-    return new CancerStudyMetadataMyBatisRepository(cancerStudyMetadataMapper);
+  public CancerStudyMetadataRepository cancerStudyMetadataRepository(JdbcClient jdbcClient) {
+    return new JdbcCancerStudyMetadataExportRepository(jdbcClient);
   }
 
   @Bean
@@ -108,9 +92,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public ClinicalAttributeDataRepository clinicalAttributeDataRepository(
-      ClinicalAttributeDataMapper clinicalAttributeDataMapper) {
-    return new ClinicalAttributeDataMyBatisRepository(clinicalAttributeDataMapper);
+  public ClinicalAttributeDataRepository clinicalAttributeDataRepository(JdbcClient jdbcClient) {
+    return new JdbcClinicalAttributeDataExportRepository(jdbcClient);
   }
 
   @Bean
@@ -120,8 +103,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public MafRecordRepository mafRecordRepository(MafRecordMapper mafRecordMapper) {
-    return new MafRecordMyBatisRepository(mafRecordMapper);
+  public MafRecordRepository mafRecordRepository(JdbcClient jdbcClient) {
+    return new JdbcMafRecordExportRepository(jdbcClient);
   }
 
   @Bean
@@ -130,8 +113,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public SVRepository structuralVariantRepository(SVMapper svMapper) {
-    return new SVMyBatisRepository(svMapper);
+  public SVRepository structuralVariantRepository(JdbcClient jdbcClient) {
+    return new JdbcSVExportRepository(jdbcClient);
   }
 
   @Bean
@@ -140,8 +123,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public CnaSegmentRepository cnaSegmentRepository(CnaSegmentMapper cnaSegmentMapper) {
-    return new CnaSegmentMyBatisRepository(cnaSegmentMapper);
+  public CnaSegmentRepository cnaSegmentRepository(JdbcClient jdbcClient) {
+    return new JdbcCnaSegmentExportRepository(jdbcClient);
   }
 
   @Bean
@@ -150,9 +133,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public GeneticProfileRepository geneticProfileRepository(
-      GeneticProfileMapper geneticProfileMapper) {
-    return new GeneticProfileMyBatisRepository(geneticProfileMapper);
+  public GeneticProfileRepository geneticProfileRepository(JdbcClient jdbcClient) {
+    return new JdbcGeneticProfileExportRepository(jdbcClient);
   }
 
   @Bean
@@ -162,9 +144,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public GeneticProfileDataRepository geneticProfileDataRepository(
-      GeneticProfileDataMapper geneticProfileDataMapper) {
-    return new GeneticProfileDataMyBatisRepository(geneticProfileDataMapper);
+  public GeneticProfileDataRepository geneticProfileDataRepository(JdbcClient jdbcClient) {
+    return new JdbcGeneticProfileDataExportRepository(jdbcClient);
   }
 
   @Bean
@@ -174,9 +155,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public GenePanelMatrixRepository genePanelMatrixRepository(
-      GenePanelMatrixMapper genePanelMatrixMapper) {
-    return new GenePanelMatrixMyBatisRepository(genePanelMatrixMapper);
+  public GenePanelMatrixRepository genePanelMatrixRepository(JdbcClient jdbcClient) {
+    return new JdbcGenePanelMatrixExportRepository(jdbcClient);
   }
 
   @Bean
@@ -186,9 +166,8 @@ public class ExportConfig implements WebMvcConfigurer {
   }
 
   @Bean
-  public CaseListMetadataRepository caseListMetadataRepository(
-      CaseListMetadataMapper caseListMetadataMapper) {
-    return new CaseListMetadataMyBatisRepository(caseListMetadataMapper);
+  public CaseListMetadataRepository caseListMetadataRepository(JdbcClient jdbcClient) {
+    return new JdbcCaseListMetadataExportRepository(jdbcClient);
   }
 
   @Bean
@@ -211,58 +190,6 @@ public class ExportConfig implements WebMvcConfigurer {
   public ExportService exportServiceWithoutAuth(
       CancerStudyMetadataService cancerStudyMetadataService, List<Exporter> exporters) {
     return new ExportService(cancerStudyMetadataService, null, exporters);
-  }
-
-  @Bean
-  public VirtualStudyExportDecoratorService virtualStudyAwareExportService(
-      VirtualStudyService virtualStudyService, ExportService exportService) {
-    return new VirtualStudyExportDecoratorService(virtualStudyService, exportService);
-  }
-
-  @Bean("exportMapperLocations")
-  public Resource[] clickhouseExportMapperLocations(ApplicationContext applicationContext)
-      throws IOException {
-    return applicationContext.getResources("classpath:mappers/export/*.xml");
-  }
-
-  @Bean("exportSqlSessionFactory")
-  public SqlSessionFactoryBean exportSqlSessionFactory(
-      @Qualifier("exportDataSource") DataSource dataSource, Resource[] exportMapperLocations) {
-    SqlSessionFactoryBean sessionFactory = new SqlSessionFactoryBean();
-    sessionFactory.setDataSource(dataSource);
-    sessionFactory.setMapperLocations(exportMapperLocations);
-    return sessionFactory;
-  }
-
-  @Bean("exportDataSource")
-  public DataSource clickhouseExportDataSource(DataSourceProperties dataSourceProperties) {
-    // TODO How to use cursor fetch with ClickHouse to minimize memory usage during export?
-    return createDataSource(dataSourceProperties, null);
-  }
-
-  @Value("${feature.study.export.timeout_ms:600000}") // 10 minutes timeout by default
-  private long timeoutMs;
-
-  @Override
-  public void configureAsyncSupport(AsyncSupportConfigurer configurer) {
-    configurer.setDefaultTimeout(timeoutMs);
-  }
-
-  private DataSource createDataSource(
-      DataSourceProperties dataSourceProperties, Properties dataSourcePropertiesOverrides) {
-    HikariConfig hikariConfig = new HikariConfig();
-    hikariConfig.setJdbcUrl(dataSourceProperties.getUrl());
-    hikariConfig.setUsername(dataSourceProperties.getUsername());
-    hikariConfig.setPassword(dataSourceProperties.getPassword());
-
-    if (dataSourceProperties.getDriverClassName() != null) {
-      hikariConfig.setDriverClassName(dataSourceProperties.getDriverClassName());
-    }
-    if (dataSourcePropertiesOverrides != null) {
-      hikariConfig.setDataSourceProperties(dataSourcePropertiesOverrides);
-    }
-
-    return new HikariDataSource(hikariConfig);
   }
 
   @Bean

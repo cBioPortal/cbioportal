@@ -160,8 +160,7 @@ public class JdbcTreatmentRepository implements TreatmentRepository {
     return jdbcClient.sql(sql).params(params).query((rs, rowNum) -> rs.getInt(1)).single();
   }
 
-  private static String appendStudyScope(
-      StudyViewFilterContext ctx, Map<String, Object> params) {
+  private static String appendStudyScope(StudyViewFilterContext ctx, Map<String, Object> params) {
     List<String> studyIds = ctx.effectiveStudyIds();
     if (studyIds.isEmpty()) {
       return "";

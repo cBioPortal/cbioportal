@@ -51,8 +51,7 @@ public record CopyNumberCountByGene(
         matchingGenePanelIds);
   }
 
-  public CopyNumberCountByGene withProfiledData(
-      int profiledCases, Set<String> panelIds) {
+  public CopyNumberCountByGene withProfiledData(int profiledCases, Set<String> panelIds) {
     return new CopyNumberCountByGene(
         hugoGeneSymbol,
         entrezGeneId,

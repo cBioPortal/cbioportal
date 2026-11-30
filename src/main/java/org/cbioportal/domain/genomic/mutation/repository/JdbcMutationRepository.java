@@ -378,14 +378,7 @@ public class JdbcMutationRepository implements MutationRepository {
           || totalCn != null) {
         ascn =
             new AlleleSpecificCopyNumber(
-                ascnInt,
-                ascnMethod,
-                ccfUpper,
-                ccfExpected,
-                clonal,
-                minorCn,
-                expAltCn,
-                totalCn);
+                ascnInt, ascnMethod, ccfUpper, ccfExpected, clonal, minorCn, expAltCn, totalCn);
       }
     }
 

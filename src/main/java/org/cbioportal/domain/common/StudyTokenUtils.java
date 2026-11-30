@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Deterministic Base64 composite key utility for (entityId, studyId) pairs.
- * Replaces legacy Encoder and UniqueKeyExtractor without reflection or intermediate buffers.
+ * Deterministic Base64 composite key utility for (entityId, studyId) pairs. Replaces legacy Encoder
+ * and UniqueKeyExtractor without reflection or intermediate buffers.
  */
 public final class StudyTokenUtils {
 

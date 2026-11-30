@@ -2,13 +2,13 @@ package org.cbioportal.application.rest.mapper;
 
 import java.util.List;
 import org.cbioportal.application.rest.response.ClinicalEventDTO;
-import org.cbioportal.legacy.model.ClinicalEvent;
-import org.cbioportal.legacy.utils.Encoder;
+import org.cbioportal.domain.clinical.ClinicalEvent;
+import org.cbioportal.domain.common.StudyTokenUtils;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
-@Mapper(imports = Encoder.class)
+@Mapper(imports = StudyTokenUtils.class)
 public interface ClinicalEventMapper {
   ClinicalEventMapper INSTANCE = Mappers.getMapper(ClinicalEventMapper.class);
 
@@ -17,9 +17,7 @@ public interface ClinicalEventMapper {
   @Mapping(
       target = "uniquePatientKey",
       expression =
-          "java(event.getUniquePatientKey() != null ? event.getUniquePatientKey() : "
-              + "(event.getPatientId() == null || event.getStudyId() == null ? null "
-              + ": Encoder.calculateBase64(event.getPatientId(), event.getStudyId())))")
+          "java(event.patientId() == null || event.studyId() == null ? null : StudyTokenUtils.calculateBase64(event.patientId(), event.studyId()))")
   ClinicalEventDTO toDto(ClinicalEvent event);
 
   List<ClinicalEventDTO> toDtos(List<ClinicalEvent> events);

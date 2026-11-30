@@ -10,13 +10,9 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.cbioportal.application.rest.mapper.CoExpressionMapper;
 import org.cbioportal.application.rest.response.CoExpressionDTO;
-import org.cbioportal.domain.coexpression.usecase.FetchCoExpressionsUseCase;
-import org.cbioportal.legacy.model.CoExpression;
-import org.cbioportal.legacy.service.exception.GeneNotFoundException;
-import org.cbioportal.legacy.service.exception.MolecularProfileNotFoundException;
-import org.cbioportal.legacy.web.config.annotation.InternalApi;
-import org.cbioportal.legacy.web.parameter.CoExpressionFilter;
-import org.springframework.http.HttpStatus;
+import org.cbioportal.domain.genomic.coexpression.CoExpression;
+import org.cbioportal.domain.genomic.coexpression.CoExpressionFilter;
+import org.cbioportal.domain.genomic.coexpression.usecase.FetchCoExpressionsUseCase;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@InternalApi
 @Tag(name = "Co-Expressions", description = " ")
 @RestController
 @RequestMapping("/api")
@@ -41,7 +36,7 @@ public class ColumnStoreCoExpressionController {
   }
 
   @PreAuthorize(
-      "hasPermission(#molecularProfileIdA, 'MolecularProfileId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ) and hasPermission(#molecularProfileIdB, 'MolecularProfileId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(#molecularProfileIdA, 'MolecularProfileId', 'READ') and hasPermission(#molecularProfileIdB, 'MolecularProfileId', 'READ')")
   @RequestMapping(
       method = RequestMethod.POST,
       value = "/molecular-profiles/co-expressions/fetch",
@@ -59,33 +54,28 @@ public class ColumnStoreCoExpressionController {
           String molecularProfileIdB,
       @Parameter(required = true, description = "Co-Expression Filter") @Valid @RequestBody
           CoExpressionFilter coExpressionFilter,
-      @Parameter(description = "Threshold") @RequestParam(defaultValue = "0.3") Double threshold)
-      throws MolecularProfileNotFoundException, GeneNotFoundException {
+      @Parameter(description = "Threshold") @RequestParam(defaultValue = "0.3") Double threshold) {
 
-    if (coExpressionFilter.getEntrezGeneId() == null) {
-      return new ResponseEntity<>(List.of(), HttpStatus.OK);
+    if (coExpressionFilter.entrezGeneId() == null) {
+      return ResponseEntity.ok(List.of());
     }
 
-    List<CoExpression> coExpressionList;
-    if (coExpressionFilter.getSampleListId() != null) {
-      coExpressionList =
-          fetchCoExpressionsUseCase.execute(
-              molecularProfileIdA,
-              molecularProfileIdB,
-              coExpressionFilter.getEntrezGeneId(),
-              coExpressionFilter.getSampleListId(),
-              threshold);
-    } else {
-      coExpressionList =
-          fetchCoExpressionsUseCase.execute(
-              molecularProfileIdA,
-              molecularProfileIdB,
-              coExpressionFilter.getEntrezGeneId(),
-              coExpressionFilter.getSampleIds(),
-              threshold);
-    }
+    double thr = threshold != null ? threshold : 0.3;
+    List<CoExpression> coExpressionList =
+        coExpressionFilter.sampleListId() != null
+            ? fetchCoExpressionsUseCase.execute(
+                molecularProfileIdA,
+                molecularProfileIdB,
+                coExpressionFilter.entrezGeneId(),
+                coExpressionFilter.sampleListId(),
+                thr)
+            : fetchCoExpressionsUseCase.execute(
+                molecularProfileIdA,
+                molecularProfileIdB,
+                coExpressionFilter.entrezGeneId(),
+                coExpressionFilter.sampleIds(),
+                thr);
 
-    return new ResponseEntity<>(
-        CoExpressionMapper.INSTANCE.toDTOs(coExpressionList), HttpStatus.OK);
+    return ResponseEntity.ok(CoExpressionMapper.INSTANCE.toDTOs(coExpressionList));
   }
 }

@@ -36,9 +36,7 @@ public interface AlterationRepository {
       StudyViewFilterContext studyViewFilterContext, String alterationType);
 
   List<EntityToPanel> getEntityToGenePanels(
-      List<String> entityUniqueIds,
-      List<String> profileIds,
-      EnrichmentType enrichmentType);
+      List<String> entityUniqueIds, List<String> profileIds, EnrichmentType enrichmentType);
 
   Map<String, List<GenePanelMapping>> getGenePanelsToGenes();
 
@@ -53,11 +51,7 @@ public interface AlterationRepository {
       AlterationFilter alterationFilter);
 
   List<MutSigResult> getSignificantlyMutatedGenes(
-      String studyId,
-      int pageSize,
-      int pageNumber,
-      String sortBy,
-      String direction);
+      String studyId, int pageSize, int pageNumber, String sortBy, String direction);
 
   CountMeta getMetaSignificantlyMutatedGenes(String studyId);
 }

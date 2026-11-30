@@ -460,7 +460,10 @@ public class JdbcStudyRepository implements StudyRepository {
   private static void appendOrderByClause(StringBuilder sql, SortAndSearchCriteria criteria) {
     if (criteria.isSortable()) {
       String safeColumn = StudySortField.resolveSqlColumnOrDefault(criteria.sortField());
-      sql.append(" ORDER BY ").append(safeColumn).append(' ').append(criteria.normalizedDirection());
+      sql.append(" ORDER BY ")
+          .append(safeColumn)
+          .append(' ')
+          .append(criteria.normalizedDirection());
     } else if (criteria.isSearchable()) {
       sql.append(" ORDER BY cs.name ASC");
     } else {

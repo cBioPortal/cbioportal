@@ -34,8 +34,7 @@ public final class ClinicalDataEnrichmentUtil {
   private record ChiSquaredTestData(DataTable2D dataTable, Set<String> allCategories) {}
 
   public static List<ClinicalDataEnrichment> performKruskalWallisTest(
-      List<ClinicalAttribute> numericalAttributes,
-      List<GroupNumericalData> dataByGroup) {
+      List<ClinicalAttribute> numericalAttributes, List<GroupNumericalData> dataByGroup) {
     List<ClinicalDataEnrichment> enrichments = new ArrayList<>();
 
     for (ClinicalAttribute clinicalAttribute : numericalAttributes) {
@@ -50,8 +49,7 @@ public final class ClinicalDataEnrichmentUtil {
           EnrichmentTestMethod method =
               groupCount == 2 ? EnrichmentTestMethod.WILCOXON : EnrichmentTestMethod.KRUSKAL_WALLIS;
           double score = ContinuousDistributions.chisquareInverseCdf(pValue, groupCount - 1);
-          enrichments.add(
-              new ClinicalDataEnrichment(clinicalAttribute, score, method, pValue));
+          enrichments.add(new ClinicalDataEnrichment(clinicalAttribute, score, method, pValue));
         }
       }
     }
@@ -59,8 +57,7 @@ public final class ClinicalDataEnrichmentUtil {
   }
 
   public static List<ClinicalDataEnrichment> performChiSquaredTest(
-      List<ClinicalAttribute> categoricalAttributes,
-      List<GroupCategoricalCounts> countsByGroup) {
+      List<ClinicalAttribute> categoricalAttributes, List<GroupCategoricalCounts> countsByGroup) {
     List<ClinicalDataEnrichment> enrichments = new ArrayList<>();
 
     for (ClinicalAttribute clinicalAttribute : categoricalAttributes) {

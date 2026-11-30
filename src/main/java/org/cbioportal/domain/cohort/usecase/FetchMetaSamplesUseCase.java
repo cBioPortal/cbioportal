@@ -19,6 +19,6 @@ public class FetchMetaSamplesUseCase {
       return sampleRepository.fetchMetaSamplesBySampleListIds(sampleFilter.sampleListIds());
     }
     SampleFilter.ResolvedStudyAndSamples resolved = sampleFilter.resolveStudyAndSampleIds();
-    return sampleRepository.fetchMetaSamples(resolved.distinctStudyIds(), resolved.sampleIds());
+    return sampleRepository.fetchMetaSamples(resolved.studyIds(), resolved.sampleIds());
   }
 }

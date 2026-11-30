@@ -9,19 +9,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
-import java.util.stream.Collectors;
 import org.cbioportal.application.rest.mapper.AlterationEnrichmentMapper;
 import org.cbioportal.application.rest.response.AlterationEnrichmentDTO;
-import org.cbioportal.domain.alteration.usecase.GetAlterationEnrichmentsUseCase;
-import org.cbioportal.legacy.model.EnrichmentType;
-import org.cbioportal.legacy.model.MolecularProfileCaseIdentifier;
-import org.cbioportal.legacy.service.exception.MolecularProfileNotFoundException;
-import org.cbioportal.legacy.web.config.annotation.InternalApi;
-import org.cbioportal.legacy.web.parameter.MolecularProfileCasesGroupAndAlterationTypeFilter;
-import org.cbioportal.legacy.web.parameter.MolecularProfileCasesGroupFilter;
+import org.cbioportal.domain.genomic.alteration.EnrichmentType;
+import org.cbioportal.domain.genomic.alteration.MolecularProfileCaseIdentifier;
+import org.cbioportal.domain.genomic.alteration.MolecularProfileCasesGroupAndAlterationTypeFilter;
+import org.cbioportal.domain.genomic.alteration.MolecularProfileCasesGroupFilter;
+import org.cbioportal.domain.genomic.alteration.usecase.GetAlterationEnrichmentsUseCase;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,15 +28,12 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@InternalApi
 @Tag(name = "Alteration Enrichments", description = " ")
 @RestController
 @RequestMapping("/api")
 public class ColumnarStoreAlterationEnrichmentController {
 
   private final GetAlterationEnrichmentsUseCase getAlterationEnrichmentsUseCase;
-  private final Logger logger =
-      Logger.getLogger(ColumnarStoreAlterationEnrichmentController.class.getName());
 
   public ColumnarStoreAlterationEnrichmentController(
       GetAlterationEnrichmentsUseCase getAlterationEnrichmentsUseCase) {
@@ -47,7 +41,7 @@ public class ColumnarStoreAlterationEnrichmentController {
   }
 
   @PreAuthorize(
-      "hasPermission(#groupsAndAlterationTypes, 'MolecularProfileCasesGroupAndAlterationTypeFilter', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(#groupsAndAlterationTypes, 'MolecularProfileCasesGroupAndAlterationTypeFilter', 'READ')")
   @RequestMapping(
       value = "/alteration-enrichments/fetch",
       method = RequestMethod.POST,
@@ -71,20 +65,26 @@ public class ColumnarStoreAlterationEnrichmentController {
                   "List of groups containing sample identifiers and list of Alteration Types")
           @Valid
           @RequestBody(required = false)
-          MolecularProfileCasesGroupAndAlterationTypeFilter groupsAndAlterationTypes)
-      throws MolecularProfileNotFoundException {
+          MolecularProfileCasesGroupAndAlterationTypeFilter groupsAndAlterationTypes) {
     Map<String, List<MolecularProfileCaseIdentifier>> groupCaseIdentifierSet =
-        groupsAndAlterationTypes.getMolecularProfileCasesGroupFilter().stream()
-            .collect(
-                Collectors.toMap(
-                    MolecularProfileCasesGroupFilter::getName,
-                    MolecularProfileCasesGroupFilter::getMolecularProfileCaseIdentifiers));
+        new LinkedHashMap<>();
+    if (groupsAndAlterationTypes != null
+        && groupsAndAlterationTypes.molecularProfileCasesGroupFilter() != null) {
+      for (MolecularProfileCasesGroupFilter group :
+          groupsAndAlterationTypes.molecularProfileCasesGroupFilter()) {
+        if (group != null && group.name() != null) {
+          groupCaseIdentifierSet.put(group.name(), group.molecularProfileCaseIdentifiers());
+        }
+      }
+    }
 
     return ResponseEntity.ok(
         AlterationEnrichmentMapper.INSTANCE.toDTOs(
             getAlterationEnrichmentsUseCase.execute(
                 groupCaseIdentifierSet,
                 enrichmentType,
-                groupsAndAlterationTypes.getAlterationEventTypes())));
+                groupsAndAlterationTypes != null
+                    ? groupsAndAlterationTypes.alterationEventTypes()
+                    : null)));
   }
 }

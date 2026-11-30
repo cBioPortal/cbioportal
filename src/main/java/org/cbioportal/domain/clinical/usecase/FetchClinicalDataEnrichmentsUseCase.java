@@ -85,8 +85,7 @@ public class FetchClinicalDataEnrichmentsUseCase {
       return List.of();
     }
 
-    List<String> distinctStudyIds =
-        samples.stream().map(Sample::studyId).distinct().toList();
+    List<String> distinctStudyIds = samples.stream().map(Sample::studyId).distinct().toList();
 
     List<ClinicalAttribute> allAttributes =
         clinicalAttributeRepository.getClinicalAttributesForStudiesDetailed(distinctStudyIds);
@@ -156,8 +155,7 @@ public class FetchClinicalDataEnrichmentsUseCase {
       dataByGroup.add(new GroupNumericalData(groupDataByAttribute));
     }
 
-    return ClinicalDataEnrichmentUtil.performKruskalWallisTest(
-        numericalAttributes, dataByGroup);
+    return ClinicalDataEnrichmentUtil.performKruskalWallisTest(numericalAttributes, dataByGroup);
   }
 
   private List<ClinicalDataEnrichment> processCategoricalData(
@@ -188,13 +186,11 @@ public class FetchClinicalDataEnrichmentsUseCase {
       Map<String, ClinicalDataCountItem> byAttr =
           groupCounts.stream()
               .collect(
-                  Collectors.toMap(
-                      ClinicalDataCountItem::attributeId, item -> item, (a, b) -> a));
+                  Collectors.toMap(ClinicalDataCountItem::attributeId, item -> item, (a, b) -> a));
       countsByGroup.add(new GroupCategoricalCounts(byAttr));
     }
 
-    return ClinicalDataEnrichmentUtil.performChiSquaredTest(
-        categoricalAttributes, countsByGroup);
+    return ClinicalDataEnrichmentUtil.performChiSquaredTest(categoricalAttributes, countsByGroup);
   }
 
   private Map<String, Map<String, Double>> fetchAllNumericalData(

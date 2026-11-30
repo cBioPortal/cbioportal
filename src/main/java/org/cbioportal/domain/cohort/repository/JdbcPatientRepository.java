@@ -321,7 +321,8 @@ public class JdbcPatientRepository implements PatientRepository {
       for (int i = 0; i < tokens.length; i++) {
         String key = "kw" + i;
         params.put(key, "%" + tokens[i] + "%");
-        predicates.add("(patient.stable_id ILIKE :" + key + " OR sample.stable_id ILIKE :" + key + ")");
+        predicates.add(
+            "(patient.stable_id ILIKE :" + key + " OR sample.stable_id ILIKE :" + key + ")");
       }
       if (studyIds != null && !studyIds.isEmpty()) {
         params.put("studyIds", studyIds);

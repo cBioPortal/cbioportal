@@ -136,8 +136,7 @@ public class GetAlterationEnrichmentsUseCase {
       AlterationFilter alterationFilter,
       Map<String, String> profileToStudyMap,
       Map<String, List<GenePanelMapping>> panelToGenesMap) {
-    CaseAndProfileSet extracted =
-        extractCaseIdsAndProfiles(identifiers, profileToStudyMap);
+    CaseAndProfileSet extracted = extractCaseIdsAndProfiles(identifiers, profileToStudyMap);
 
     Map<String, List<String>> panelComboToEntities =
         buildPanelCombinationToEntityMapping(
@@ -176,9 +175,7 @@ public class GetAlterationEnrichmentsUseCase {
                     Collectors.mapping(EntityToPanel::genePanelId, Collectors.toSet())));
 
     return panelsByEntity.keySet().stream()
-        .collect(
-            Collectors.groupingBy(
-                entityId -> String.join(",", panelsByEntity.get(entityId))));
+        .collect(Collectors.groupingBy(entityId -> String.join(",", panelsByEntity.get(entityId))));
   }
 
   private Map<String, AlterationCountByGene> fetchAlteredCounts(
@@ -248,8 +245,7 @@ public class GetAlterationEnrichmentsUseCase {
     if (existing.size() == allGroups.size()) {
       return existing;
     }
-    Set<String> present =
-        existing.stream().map(CountSummary::name).collect(Collectors.toSet());
+    Set<String> present = existing.stream().map(CountSummary::name).collect(Collectors.toSet());
     List<CountSummary> complete = new ArrayList<>(allGroups.size());
     complete.addAll(existing);
     for (String group : allGroups) {

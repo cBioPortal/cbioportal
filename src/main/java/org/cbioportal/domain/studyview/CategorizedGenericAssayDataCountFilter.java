@@ -22,8 +22,7 @@ public record CategorizedGenericAssayDataCountFilter(
       new CategorizedGenericAssayDataCountFilter(List.of(), List.of(), List.of(), List.of());
 
   public static CategorizedGenericAssayDataCountFilter fromProfiles(
-      List<MolecularProfile> genericAssayProfiles,
-      List<GenericAssayDataFilter> filters) {
+      List<MolecularProfile> genericAssayProfiles, List<GenericAssayDataFilter> filters) {
     if (filters == null
         || filters.isEmpty()
         || genericAssayProfiles == null
@@ -56,8 +55,7 @@ public record CategorizedGenericAssayDataCountFilter(
     List<GenericAssayDataFilter> patientCat =
         filters.stream().filter(f -> patientCategoricalTypes.contains(f.profileType())).toList();
 
-    return new CategorizedGenericAssayDataCountFilter(
-        sampleNum, sampleCat, List.of(), patientCat);
+    return new CategorizedGenericAssayDataCountFilter(sampleNum, sampleCat, List.of(), patientCat);
   }
 
   private static boolean isCategoricalDatatype(ProfileDatatype datatype) {

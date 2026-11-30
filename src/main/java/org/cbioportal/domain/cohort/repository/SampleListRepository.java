@@ -22,8 +22,7 @@ public interface SampleListRepository {
 
   Optional<SampleList> getSampleList(String sampleListId, ProjectionType projection);
 
-  List<SampleList> getSampleLists(
-      Collection<String> sampleListIds, ProjectionType projection);
+  List<SampleList> getSampleLists(Collection<String> sampleListIds, ProjectionType projection);
 
   List<String> getAllSampleIdsInSampleList(String sampleListId);
 

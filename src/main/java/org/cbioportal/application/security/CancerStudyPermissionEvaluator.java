@@ -7,10 +7,29 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.cbioportal.application.security.util.CancerStudyExtractorUtil;
+import org.cbioportal.domain.clinical.ClinicalDataMultiStudyFilter;
+import org.cbioportal.domain.clinical.CohortGroup;
+import org.cbioportal.domain.clinical.GroupFilter;
+import org.cbioportal.domain.cohort.Patient;
+import org.cbioportal.domain.cohort.Sample;
+import org.cbioportal.domain.cohort.SampleFilter;
+import org.cbioportal.domain.cohort.SampleIdentifier;
+import org.cbioportal.domain.cohort.SampleList;
+import org.cbioportal.domain.genomic.alteration.MolecularProfileCaseIdentifier;
+import org.cbioportal.domain.genomic.alteration.MolecularProfileCasesGroupAndAlterationTypeFilter;
+import org.cbioportal.domain.genomic.alteration.MolecularProfileCasesGroupFilter;
 import org.cbioportal.domain.profile.MolecularProfile;
 import org.cbioportal.domain.study.CancerStudyMetadata;
 import org.cbioportal.domain.study.Study;
 import org.cbioportal.domain.study.StudyStatusRecord;
+import org.cbioportal.domain.studyview.ClinicalDataBinCountFilter;
+import org.cbioportal.domain.studyview.ClinicalDataCountFilter;
+import org.cbioportal.domain.studyview.GenericAssayDataBinCountFilter;
+import org.cbioportal.domain.studyview.GenericAssayDataCountFilter;
+import org.cbioportal.domain.studyview.GenomicDataBinCountFilter;
+import org.cbioportal.domain.studyview.GenomicDataCountFilter;
+import org.cbioportal.domain.studyview.StudyViewFilter;
 import org.cbioportal.domain.studyview.StudyViewFilterContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,10 +37,6 @@ import org.springframework.security.access.PermissionEvaluator;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 
-/**
- * Pure domain + Caffeine-cached PermissionEvaluator for OAuth2 study authorization.
- * Zero org.cbioportal.legacy.* or CacheMapUtil imports.
- */
 public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
 
   private static final Logger log = LoggerFactory.getLogger(CancerStudyPermissionEvaluator.class);
@@ -56,8 +71,7 @@ public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
       String doFilterGroupsByAppName,
       String alwaysShowCancerStudyGroup,
       StudySecurityMetadataCache metadataCache) {
-    this.appName =
-        (appName == null || appName.isBlank()) ? DEFAULT_APP_NAME : appName.trim();
+    this.appName = (appName == null || appName.isBlank()) ? DEFAULT_APP_NAME : appName.trim();
     this.filterGroupsByAppName =
         doFilterGroupsByAppName == null || Boolean.parseBoolean(doFilterGroupsByAppName);
     this.publicCancerStudiesGroup =
@@ -114,6 +128,9 @@ public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
           new StudyStatusRecord(
               csm.cancerStudyIdentifier(), csm.publicStudy(), csm.groups(), csm.status());
       case MolecularProfile mp -> metadataCache.getStudyStatus(mp.studyId());
+      case SampleList sl -> metadataCache.getStudyStatus(sl.studyId());
+      case Patient p -> metadataCache.getStudyStatus(p.studyId());
+      case Sample s -> metadataCache.getStudyStatus(s.studyId());
       case String studyId -> metadataCache.getStudyStatus(studyId);
       default -> {
         log.debug("Unknown targetDomainObject type: {}", target.getClass().getName());
@@ -123,9 +140,13 @@ public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
   }
 
   private Set<StudyStatusRecord> extractStudiesFromTarget(Object target, String targetType) {
+    if (targetType != null && targetType.contains("Filter")) {
+      Set<String> studyIds = extractStudyIdsFromFilter(target);
+      return extractStudiesFromIds(studyIds, TARGET_TYPE_COLLECTION_OF_CANCER_STUDY_IDS);
+    }
     if (target instanceof StudyViewFilterContext filterContext) {
       return extractStudiesFromIds(
-          filterContext.studyIds(), TARGET_TYPE_COLLECTION_OF_CANCER_STUDY_IDS);
+          filterContext.effectiveStudyIds(), TARGET_TYPE_COLLECTION_OF_CANCER_STUDY_IDS);
     }
     if (target instanceof Collection<?> rawIds) {
       Set<String> stringIds =
@@ -140,6 +161,74 @@ public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
       return status != null ? Set.of(status) : Set.of();
     }
     return Set.of();
+  }
+
+  private Set<String> extractStudyIdsFromFilter(Object filter) {
+    return switch (filter) {
+      case SampleFilter sampleFilter -> {
+        if (sampleFilter.hasSampleListIds()) {
+          yield Set.copyOf(
+              CancerStudyExtractorUtil.extractCancerStudyIdsFromSampleListIds(
+                  sampleFilter.sampleListIds(), metadataCache));
+        }
+        yield Set.copyOf(sampleFilter.resolveStudyAndSampleIds().studyIds());
+      }
+      case StudyViewFilter svf -> svf.uniqueStudyIds();
+      case StudyViewFilterContext ctx -> Set.copyOf(ctx.effectiveStudyIds());
+      case ClinicalDataMultiStudyFilter cdmsf -> Set.copyOf(cdmsf.distinctStudyIds());
+      case GroupFilter groupFilter ->
+          groupFilter.groups() == null
+              ? Set.of()
+              : groupFilter.groups().stream()
+                  .filter(Objects::nonNull)
+                  .flatMap(
+                      (CohortGroup g) ->
+                          g.sampleIdentifiers() == null
+                              ? java.util.stream.Stream.empty()
+                              : g.sampleIdentifiers().stream())
+                  .filter(Objects::nonNull)
+                  .map(SampleIdentifier::studyId)
+                  .filter(Objects::nonNull)
+                  .collect(Collectors.toSet());
+      case ClinicalDataCountFilter cdcf ->
+          cdcf.studyViewFilter() != null ? cdcf.studyViewFilter().uniqueStudyIds() : Set.of();
+      case GenomicDataCountFilter gdcf ->
+          gdcf.studyViewFilter() != null ? gdcf.studyViewFilter().uniqueStudyIds() : Set.of();
+      case GenericAssayDataCountFilter gadcf ->
+          gadcf.studyViewFilter() != null ? gadcf.studyViewFilter().uniqueStudyIds() : Set.of();
+      case ClinicalDataBinCountFilter cdbcf ->
+          cdbcf.studyViewFilter() != null ? cdbcf.studyViewFilter().uniqueStudyIds() : Set.of();
+      case GenomicDataBinCountFilter gdbcf ->
+          gdbcf.studyViewFilter() != null ? gdbcf.studyViewFilter().uniqueStudyIds() : Set.of();
+      case GenericAssayDataBinCountFilter gadbcf ->
+          gadbcf.studyViewFilter() != null ? gadbcf.studyViewFilter().uniqueStudyIds() : Set.of();
+      case MolecularProfileCasesGroupAndAlterationTypeFilter mpgFilter -> {
+        if (mpgFilter.molecularProfileCasesGroupFilter() == null) {
+          yield Set.of();
+        }
+        Set<String> studyIds = new HashSet<>();
+        for (MolecularProfileCasesGroupFilter group :
+            mpgFilter.molecularProfileCasesGroupFilter()) {
+          if (group == null || group.molecularProfileCaseIdentifiers() == null) {
+            continue;
+          }
+          for (MolecularProfileCaseIdentifier id : group.molecularProfileCaseIdentifiers()) {
+            StudyStatusRecord status =
+                metadataCache.getStudyStatusByMolecularProfileId(id.molecularProfileId());
+            if (status == null) {
+              throw new IllegalStateException(
+                  "MolecularProfile not found: " + id.molecularProfileId());
+            }
+            studyIds.add(status.studyId());
+          }
+        }
+        yield Set.copyOf(studyIds);
+      }
+      default -> {
+        log.debug("Unknown filter type: {}", filter.getClass().getName());
+        yield Set.of();
+      }
+    };
   }
 
   private StudyStatusRecord extractStudyById(String id, String targetType) {
@@ -205,8 +294,7 @@ public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
 
   private Set<String> getGrantedAuthorities(Authentication authentication) {
     String upperAppName = appName.toUpperCase();
-    Set<String> rawAuthorities =
-        AuthorityUtils.authorityListToSet(authentication.getAuthorities());
+    Set<String> rawAuthorities = AuthorityUtils.authorityListToSet(authentication.getAuthorities());
     Set<String> granted = new HashSet<>(rawAuthorities.size() + 2);
 
     String prefix = upperAppName + ":";

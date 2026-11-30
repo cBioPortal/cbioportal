@@ -9,11 +9,7 @@ import java.util.stream.Collectors;
  * Compact, immutable security projection of a study used by Caffeine-cached authorization checks.
  */
 public record StudyStatusRecord(
-    String studyId,
-    boolean publicStudy,
-    String groups,
-    int status,
-    Set<String> normalizedGroups)
+    String studyId, boolean publicStudy, String groups, int status, Set<String> normalizedGroups)
     implements Serializable {
 
   public StudyStatusRecord(String studyId, boolean publicStudy, String groups, int status) {

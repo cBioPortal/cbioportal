@@ -245,7 +245,8 @@ public class JdbcGenePanelRepository implements GenePanelRepository {
     Map<String, Object> params = new LinkedHashMap<>();
     params.put("studyId", studyId);
     if (sampleIds != null && !sampleIds.isEmpty()) {
-      sql.append(" INNER JOIN sample AS s ON s.internal_id = sp.sample_id AND s.stable_id IN (:sampleIds)");
+      sql.append(
+          " INNER JOIN sample AS s ON s.internal_id = sp.sample_id AND s.stable_id IN (:sampleIds)");
       params.put("sampleIds", sampleIds);
     }
     sql.append(
@@ -319,8 +320,7 @@ public class JdbcGenePanelRepository implements GenePanelRepository {
     return jdbcClient.sql(sql.toString()).params(params).query(STRING_ROW_MAPPER).list();
   }
 
-  private List<GenePanel> attachGenesIfDetailed(
-      List<GenePanel> panels, ProjectionType projection) {
+  private List<GenePanel> attachGenesIfDetailed(List<GenePanel> panels, ProjectionType projection) {
     if (projection != ProjectionType.DETAILED || panels.isEmpty()) {
       return panels;
     }

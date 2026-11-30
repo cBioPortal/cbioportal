@@ -5,288 +5,70 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Size;
 import java.util.List;
-import java.util.Objects;
-import org.cbioportal.legacy.model.AlterationFilter;
-import org.cbioportal.legacy.model.GeneFilter;
-import org.cbioportal.legacy.model.StudyViewStructuralVariantFilter;
-import org.cbioportal.legacy.web.parameter.ClinicalDataFilter;
-import org.cbioportal.legacy.web.parameter.DataFilter;
-import org.cbioportal.legacy.web.parameter.GenericAssayDataFilter;
-import org.cbioportal.legacy.web.parameter.GenericAssaySelectionFilter;
-import org.cbioportal.legacy.web.parameter.GenericAssaySelectionValue;
-import org.cbioportal.legacy.web.parameter.GenomicDataFilter;
-import org.cbioportal.legacy.web.parameter.MutationDataFilter;
-import org.cbioportal.legacy.web.parameter.SampleIdentifier;
-import org.cbioportal.legacy.web.parameter.filter.AndedPatientTreatmentFilters;
-import org.cbioportal.legacy.web.parameter.filter.AndedSampleTreatmentFilters;
-import org.springframework.util.StringUtils;
+import org.cbioportal.domain.cohort.SampleIdentifier;
+import org.cbioportal.domain.studyview.AlterationFilter;
+import org.cbioportal.domain.studyview.AndedPatientTreatmentFilters;
+import org.cbioportal.domain.studyview.AndedSampleTreatmentFilters;
+import org.cbioportal.domain.studyview.ClinicalDataFilter;
+import org.cbioportal.domain.studyview.DataFilter;
+import org.cbioportal.domain.studyview.GeneFilter;
+import org.cbioportal.domain.studyview.GenericAssayDataFilter;
+import org.cbioportal.domain.studyview.GenericAssaySelectionFilter;
+import org.cbioportal.domain.studyview.GenomicDataFilter;
+import org.cbioportal.domain.studyview.MutationDataFilter;
+import org.cbioportal.domain.studyview.NamespaceDataFilter;
+import org.cbioportal.domain.studyview.StudyViewFilter;
+import org.cbioportal.domain.studyview.StudyViewStructuralVariantFilter;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(Include.NON_NULL)
-public class StudyViewFilterDTO {
+public record StudyViewFilterDTO(
+    @Size(min = 1) List<SampleIdentifier> sampleIdentifiers,
+    @Size(min = 1) List<String> studyIds,
+    List<ClinicalDataFilter> clinicalDataFilters,
+    @JsonDeserialize(contentUsing = GeneFilterDeserializer.class) List<GeneFilter> geneFilters,
+    @Valid List<StudyViewStructuralVariantFilter> structuralVariantFilters,
+    AndedSampleTreatmentFilters sampleTreatmentFilters,
+    AndedSampleTreatmentFilters sampleTreatmentGroupFilters,
+    AndedSampleTreatmentFilters sampleTreatmentTargetFilters,
+    AndedPatientTreatmentFilters patientTreatmentFilters,
+    AndedPatientTreatmentFilters patientTreatmentGroupFilters,
+    AndedPatientTreatmentFilters patientTreatmentTargetFilters,
+    List<List<String>> genomicProfiles,
+    List<GenomicDataFilter> genomicDataFilters,
+    List<GenericAssayDataFilter> genericAssayDataFilters,
+    List<GenericAssaySelectionFilter> genericAssaySelectionFilters,
+    List<List<String>> caseLists,
+    List<ClinicalDataFilter> customDataFilters,
+    AlterationFilter alterationFilter,
+    List<DataFilter> clinicalEventFilters,
+    List<MutationDataFilter> mutationDataFilters,
+    List<NamespaceDataFilter> namespaceDataFilters) {
 
-  @Size(min = 1)
-  private List<SampleIdentifier> sampleIdentifiers;
-
-  @Size(min = 1)
-  private List<String> studyIds;
-
-  private List<ClinicalDataFilter> clinicalDataFilters;
-
-  @JsonDeserialize(contentUsing = GeneFilterDeserializer.class)
-  private List<GeneFilter> geneFilters;
-
-  @Valid private List<StudyViewStructuralVariantFilter> structuralVariantFilters;
-  private AndedSampleTreatmentFilters sampleTreatmentFilters;
-  private AndedSampleTreatmentFilters sampleTreatmentGroupFilters;
-  private AndedSampleTreatmentFilters sampleTreatmentTargetFilters;
-  private AndedPatientTreatmentFilters patientTreatmentFilters;
-  private AndedPatientTreatmentFilters patientTreatmentGroupFilters;
-  private AndedPatientTreatmentFilters patientTreatmentTargetFilters;
-  private List<List<String>> genomicProfiles;
-  private List<GenomicDataFilter> genomicDataFilters;
-  private List<GenericAssayDataFilter> genericAssayDataFilters;
-  private List<GenericAssaySelectionFilter> genericAssaySelectionFilters;
-  private List<List<String>> caseLists;
-  private List<ClinicalDataFilter> customDataFilters;
-  private AlterationFilter alterationFilter;
-  private List<DataFilter> clinicalEventFilters;
-  private List<MutationDataFilter> mutationDataFilters;
-
-  @AssertTrue
-  private boolean isEitherSampleIdentifiersOrStudyIdsPresent() {
-    return sampleIdentifiers != null ^ studyIds != null;
-  }
-
-  @AssertTrue
-  private boolean isEitherValueOrRangePresentInClinicalDataIntervalFilters() {
-    return validateDataFilters(clinicalDataFilters);
-  }
-
-  @AssertTrue
-  private boolean isEitherValueOrRangePresentInGenomicDataIntervalFilters() {
-    return validateDataFilters(genomicDataFilters);
-  }
-
-  @AssertTrue
-  private boolean isEitherValueOrRangePresentInGenericAssayDataIntervalFilters() {
-    return validateDataFilters(genericAssayDataFilters);
-  }
-
-  @AssertTrue
-  private boolean isGenericAssaySelectionFiltersValid() {
-    return genericAssaySelectionFilters == null
-        || genericAssaySelectionFilters.stream().allMatch(this::isValidGenericAssaySelectionFilter);
-  }
-
-  private boolean isValidGenericAssaySelectionFilter(GenericAssaySelectionFilter filter) {
-    return filter != null
-        && StringUtils.hasText(filter.getProfileType())
-        && filter.getPatientLevel() != null
-        && filter.getValues() != null
-        && !filter.getValues().isEmpty()
-        && filter.getValues().stream().allMatch(this::isValidGenericAssaySelectionGroup);
-  }
-
-  private boolean isValidGenericAssaySelectionGroup(List<GenericAssaySelectionValue> group) {
-    return group != null
-        && !group.isEmpty()
-        && group.stream().allMatch(this::isValidGenericAssaySelectionValue);
-  }
-
-  private boolean isValidGenericAssaySelectionValue(GenericAssaySelectionValue value) {
-    return value != null
-        && StringUtils.hasText(value.getStableId())
-        && StringUtils.hasText(value.getValue());
-  }
-
-  @AssertTrue
-  private boolean isEitherValueOrRangePresentInCustomDataFilters() {
-    return validateDataFilters(customDataFilters);
-  }
-
-  private <T extends DataFilter> boolean validateDataFilters(List<T> dataFilters) {
-    long invalidCount = 0;
-
-    if (dataFilters != null) {
-      invalidCount =
-          dataFilters.stream()
-              .flatMap(f -> f.getValues().stream())
-              .filter(Objects::nonNull)
-              .filter(v -> v.getValue() != null == (v.getStart() != null || v.getEnd() != null))
-              .count();
-    }
-
-    return invalidCount == 0;
-  }
-
-  public List<SampleIdentifier> getSampleIdentifiers() {
-    return sampleIdentifiers;
-  }
-
-  public void setSampleIdentifiers(List<SampleIdentifier> sampleIdentifiers) {
-    this.sampleIdentifiers = sampleIdentifiers;
-  }
-
-  public List<String> getStudyIds() {
-    return studyIds;
-  }
-
-  public void setStudyIds(List<String> studyIds) {
-    this.studyIds = studyIds;
-  }
-
-  public List<ClinicalDataFilter> getClinicalDataFilters() {
-    return clinicalDataFilters;
-  }
-
-  public void setClinicalDataFilters(List<ClinicalDataFilter> clinicalDataFilters) {
-    this.clinicalDataFilters = clinicalDataFilters;
-  }
-
-  public List<GeneFilter> getGeneFilters() {
-    return geneFilters;
-  }
-
-  public void setGeneFilters(List<GeneFilter> geneFilters) {
-    this.geneFilters = geneFilters;
-  }
-
-  public List<StudyViewStructuralVariantFilter> getStructuralVariantFilters() {
-    return structuralVariantFilters;
-  }
-
-  public void setStructuralVariantFilters(
-      List<StudyViewStructuralVariantFilter> structuralVariantFilters) {
-    this.structuralVariantFilters =
-        (structuralVariantFilters != null) ? structuralVariantFilters : List.of();
-  }
-
-  public List<List<String>> getGenomicProfiles() {
-    return genomicProfiles;
-  }
-
-  public void setGenomicProfiles(List<List<String>> genomicProfiles) {
-    this.genomicProfiles = genomicProfiles;
-  }
-
-  public List<GenomicDataFilter> getGenomicDataFilters() {
-    return genomicDataFilters;
-  }
-
-  public void setGenomicDataFilters(List<GenomicDataFilter> genomicDataFilters) {
-    this.genomicDataFilters = genomicDataFilters;
-  }
-
-  public AndedSampleTreatmentFilters getSampleTreatmentFilters() {
-    return sampleTreatmentFilters;
-  }
-
-  public void setSampleTreatmentFilters(AndedSampleTreatmentFilters sampleTreatmentFilters) {
-    this.sampleTreatmentFilters = sampleTreatmentFilters;
-  }
-
-  public AndedPatientTreatmentFilters getPatientTreatmentFilters() {
-    return patientTreatmentFilters;
-  }
-
-  public void setPatientTreatmentFilters(AndedPatientTreatmentFilters patientTreatmentFilters) {
-    this.patientTreatmentFilters = patientTreatmentFilters;
-  }
-
-  public List<List<String>> getCaseLists() {
-    return caseLists;
-  }
-
-  public void setCaseLists(List<List<String>> caseLists) {
-    this.caseLists = caseLists;
-  }
-
-  public List<GenericAssayDataFilter> getGenericAssayDataFilters() {
-    return genericAssayDataFilters;
-  }
-
-  public void setGenericAssayDataFilters(List<GenericAssayDataFilter> genericAssayDataFilters) {
-    this.genericAssayDataFilters = genericAssayDataFilters;
-  }
-
-  public List<GenericAssaySelectionFilter> getGenericAssaySelectionFilters() {
-    return genericAssaySelectionFilters;
-  }
-
-  public void setGenericAssaySelectionFilters(
-      List<GenericAssaySelectionFilter> genericAssaySelectionFilters) {
-    this.genericAssaySelectionFilters = genericAssaySelectionFilters;
-  }
-
-  public List<ClinicalDataFilter> getCustomDataFilters() {
-    return customDataFilters;
-  }
-
-  public void setCustomDataFilters(List<ClinicalDataFilter> customDataFilters) {
-    this.customDataFilters = customDataFilters;
-  }
-
-  public AlterationFilter getAlterationFilter() {
-    return alterationFilter;
-  }
-
-  public void setAlterationFilter(AlterationFilter alterationFilter) {
-    this.alterationFilter = (alterationFilter != null) ? alterationFilter : new AlterationFilter();
-  }
-
-  public AndedSampleTreatmentFilters getSampleTreatmentGroupFilters() {
-    return sampleTreatmentGroupFilters;
-  }
-
-  public void setSampleTreatmentGroupFilters(
-      AndedSampleTreatmentFilters sampleTreatmentGroupFilters) {
-    this.sampleTreatmentGroupFilters = sampleTreatmentGroupFilters;
-  }
-
-  public AndedPatientTreatmentFilters getPatientTreatmentGroupFilters() {
-    return patientTreatmentGroupFilters;
-  }
-
-  public void setPatientTreatmentGroupFilters(
-      AndedPatientTreatmentFilters patientTreatmentGroupFilters) {
-    this.patientTreatmentGroupFilters = patientTreatmentGroupFilters;
-  }
-
-  public AndedSampleTreatmentFilters getSampleTreatmentTargetFilters() {
-    return sampleTreatmentTargetFilters;
-  }
-
-  public void setSampleTreatmentTargetFilters(
-      AndedSampleTreatmentFilters sampleTreatmentTargetFilters) {
-    this.sampleTreatmentTargetFilters = sampleTreatmentTargetFilters;
-  }
-
-  public AndedPatientTreatmentFilters getPatientTreatmentTargetFilters() {
-    return patientTreatmentTargetFilters;
-  }
-
-  public void setPatientTreatmentTargetFilters(
-      AndedPatientTreatmentFilters patientTreatmentTagetFilters) {
-    this.patientTreatmentTargetFilters = patientTreatmentTagetFilters;
-  }
-
-  public List<DataFilter> getClinicalEventFilters() {
-    return clinicalEventFilters;
-  }
-
-  public void setClinicalEventFilters(List<DataFilter> clinicalEventFilters) {
-    this.clinicalEventFilters = clinicalEventFilters;
-  }
-
-  public List<MutationDataFilter> getMutationDataFilters() {
-    return mutationDataFilters;
-  }
-
-  public void setMutationDataFilters(List<MutationDataFilter> mutationDataFilters) {
-    this.mutationDataFilters = mutationDataFilters;
+  public StudyViewFilter toDomain() {
+    return new StudyViewFilter(
+        sampleIdentifiers,
+        studyIds,
+        clinicalDataFilters,
+        geneFilters,
+        structuralVariantFilters != null ? structuralVariantFilters : List.of(),
+        sampleTreatmentFilters,
+        sampleTreatmentGroupFilters,
+        sampleTreatmentTargetFilters,
+        patientTreatmentFilters,
+        patientTreatmentGroupFilters,
+        patientTreatmentTargetFilters,
+        genomicProfiles,
+        genomicDataFilters,
+        genericAssayDataFilters,
+        genericAssaySelectionFilters,
+        caseLists,
+        customDataFilters,
+        alterationFilter != null ? alterationFilter : AlterationFilter.DEFAULT_ALL,
+        clinicalEventFilters,
+        mutationDataFilters,
+        namespaceDataFilters);
   }
 }

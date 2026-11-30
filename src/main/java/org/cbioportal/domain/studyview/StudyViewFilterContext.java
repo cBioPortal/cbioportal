@@ -3,11 +3,7 @@ package org.cbioportal.domain.studyview;
 import java.io.Serializable;
 import java.util.List;
 import org.cbioportal.domain.cohort.SampleIdentifier;
-import org.cbioportal.legacy.web.parameter.GenericAssaySelectionFilter;
 
-/**
- * Pure domain filter context with zero legacy or DataSource imports (Invariants 8 & 11).
- */
 public record StudyViewFilterContext(
     List<SampleIdentifier> sampleIdentifiers,
     List<String> studyIds,

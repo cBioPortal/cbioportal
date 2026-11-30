@@ -3,13 +3,10 @@ package org.cbioportal.domain.studyview;
 import java.io.Serializable;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.cbioportal.domain.cohort.SampleIdentifier;
-import org.cbioportal.legacy.web.parameter.GenericAssaySelectionFilter;
 
-/**
- * Pure domain record replacing org.cbioportal.legacy.web.parameter.StudyViewFilter.
- */
 public record StudyViewFilter(
     List<SampleIdentifier> sampleIdentifiers,
     List<String> studyIds,
@@ -63,6 +60,176 @@ public record StudyViewFilter(
         null,
         null,
         null);
+  }
+
+  public StudyViewFilter withoutClinicalDataFilter(String attributeId) {
+    if (clinicalDataFilters == null || clinicalDataFilters.isEmpty() || attributeId == null) {
+      return this;
+    }
+    List<ClinicalDataFilter> remaining =
+        clinicalDataFilters.stream()
+            .filter(f -> f != null && !attributeId.equals(f.attributeId()))
+            .toList();
+    return new StudyViewFilter(
+        sampleIdentifiers,
+        studyIds,
+        remaining,
+        geneFilters,
+        structuralVariantFilters,
+        sampleTreatmentFilters,
+        sampleTreatmentGroupFilters,
+        sampleTreatmentTargetFilters,
+        patientTreatmentFilters,
+        patientTreatmentGroupFilters,
+        patientTreatmentTargetFilters,
+        genomicProfiles,
+        genomicDataFilters,
+        genericAssayDataFilters,
+        genericAssaySelectionFilters,
+        caseLists,
+        customDataFilters,
+        alterationFilter,
+        clinicalEventFilters,
+        mutationDataFilters,
+        namespaceDataFilters);
+  }
+
+  public StudyViewFilter withoutCustomDataFilter(String attributeId) {
+    if (customDataFilters == null || customDataFilters.isEmpty() || attributeId == null) {
+      return this;
+    }
+    List<ClinicalDataFilter> remaining =
+        customDataFilters.stream()
+            .filter(f -> f != null && !attributeId.equals(f.attributeId()))
+            .toList();
+    return new StudyViewFilter(
+        sampleIdentifiers,
+        studyIds,
+        clinicalDataFilters,
+        geneFilters,
+        structuralVariantFilters,
+        sampleTreatmentFilters,
+        sampleTreatmentGroupFilters,
+        sampleTreatmentTargetFilters,
+        patientTreatmentFilters,
+        patientTreatmentGroupFilters,
+        patientTreatmentTargetFilters,
+        genomicProfiles,
+        genomicDataFilters,
+        genericAssayDataFilters,
+        genericAssaySelectionFilters,
+        caseLists,
+        remaining,
+        alterationFilter,
+        clinicalEventFilters,
+        mutationDataFilters,
+        namespaceDataFilters);
+  }
+
+  public StudyViewFilter withoutGenomicDataFilter(String hugoGeneSymbol, String profileType) {
+    if (genomicDataFilters == null || genomicDataFilters.isEmpty()) {
+      return this;
+    }
+    List<GenomicDataFilter> remaining =
+        genomicDataFilters.stream()
+            .filter(
+                f ->
+                    f != null
+                        && !(Objects.equals(hugoGeneSymbol, f.hugoGeneSymbol())
+                            && Objects.equals(profileType, f.profileType())))
+            .toList();
+    return new StudyViewFilter(
+        sampleIdentifiers,
+        studyIds,
+        clinicalDataFilters,
+        geneFilters,
+        structuralVariantFilters,
+        sampleTreatmentFilters,
+        sampleTreatmentGroupFilters,
+        sampleTreatmentTargetFilters,
+        patientTreatmentFilters,
+        patientTreatmentGroupFilters,
+        patientTreatmentTargetFilters,
+        genomicProfiles,
+        remaining,
+        genericAssayDataFilters,
+        genericAssaySelectionFilters,
+        caseLists,
+        customDataFilters,
+        alterationFilter,
+        clinicalEventFilters,
+        mutationDataFilters,
+        namespaceDataFilters);
+  }
+
+  public StudyViewFilter withoutGenericAssayDataFilter(String stableId) {
+    if (genericAssayDataFilters == null || genericAssayDataFilters.isEmpty() || stableId == null) {
+      return this;
+    }
+    List<GenericAssayDataFilter> remaining =
+        genericAssayDataFilters.stream()
+            .filter(f -> f != null && !stableId.equals(f.stableId()))
+            .toList();
+    return new StudyViewFilter(
+        sampleIdentifiers,
+        studyIds,
+        clinicalDataFilters,
+        geneFilters,
+        structuralVariantFilters,
+        sampleTreatmentFilters,
+        sampleTreatmentGroupFilters,
+        sampleTreatmentTargetFilters,
+        patientTreatmentFilters,
+        patientTreatmentGroupFilters,
+        patientTreatmentTargetFilters,
+        genomicProfiles,
+        genomicDataFilters,
+        remaining,
+        genericAssaySelectionFilters,
+        caseLists,
+        customDataFilters,
+        alterationFilter,
+        clinicalEventFilters,
+        mutationDataFilters,
+        namespaceDataFilters);
+  }
+
+  public StudyViewFilter withoutMutationDataFilter(
+      String hugoGeneSymbol, String profileType, MutationFilterCategorization categorization) {
+    if (mutationDataFilters == null || mutationDataFilters.isEmpty()) {
+      return this;
+    }
+    List<MutationDataFilter> remaining =
+        mutationDataFilters.stream()
+            .filter(
+                f ->
+                    f != null
+                        && !(Objects.equals(hugoGeneSymbol, f.hugoGeneSymbol())
+                            && Objects.equals(profileType, f.profileType())
+                            && f.categorization() == categorization))
+            .toList();
+    return new StudyViewFilter(
+        sampleIdentifiers,
+        studyIds,
+        clinicalDataFilters,
+        geneFilters,
+        structuralVariantFilters,
+        sampleTreatmentFilters,
+        sampleTreatmentGroupFilters,
+        sampleTreatmentTargetFilters,
+        patientTreatmentFilters,
+        patientTreatmentGroupFilters,
+        patientTreatmentTargetFilters,
+        genomicProfiles,
+        genomicDataFilters,
+        genericAssayDataFilters,
+        genericAssaySelectionFilters,
+        caseLists,
+        customDataFilters,
+        alterationFilter,
+        clinicalEventFilters,
+        remaining,
+        namespaceDataFilters);
   }
 
   public Set<String> uniqueStudyIds() {

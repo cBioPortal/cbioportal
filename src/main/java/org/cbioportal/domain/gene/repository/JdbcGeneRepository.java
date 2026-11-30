@@ -236,11 +236,7 @@ public class JdbcGeneRepository implements GeneRepository {
         ORDER BY gene_alias.gene_alias ASC
         SETTINGS use_query_cache = 1
         """;
-    return jdbcClient
-        .sql(sql)
-        .param("entrezGeneId", entrezGeneId)
-        .query(STRING_ROW_MAPPER)
-        .list();
+    return jdbcClient.sql(sql).param("entrezGeneId", entrezGeneId).query(STRING_ROW_MAPPER).list();
   }
 
   @Override

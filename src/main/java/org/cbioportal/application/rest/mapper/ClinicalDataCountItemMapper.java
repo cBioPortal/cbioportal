@@ -2,7 +2,7 @@ package org.cbioportal.application.rest.mapper;
 
 import java.util.List;
 import org.cbioportal.application.rest.response.ClinicalDataCountItemDTO;
-import org.cbioportal.legacy.model.ClinicalDataCountItem;
+import org.cbioportal.domain.clinical.ClinicalDataCountItem;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
 

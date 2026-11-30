@@ -88,11 +88,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
         buildStudyViewClinicalDataSql(
             studyViewFilterContext, filteredAttributes, ClinicalDataType.PATIENT, params);
     StringDeduplicator deduplicator = new StringDeduplicator(128);
-    return jdbcClient
-        .sql(sql)
-        .params(params)
-        .query(deduplicatedSummaryMapper(deduplicator))
-        .list();
+    return jdbcClient.sql(sql).params(params).query(deduplicatedSummaryMapper(deduplicator)).list();
   }
 
   @Override
@@ -113,11 +109,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
         buildStudyViewClinicalDataSql(
             studyViewFilterContext, filteredAttributes, ClinicalDataType.SAMPLE, params);
     StringDeduplicator deduplicator = new StringDeduplicator(128);
-    return jdbcClient
-        .sql(sql)
-        .params(params)
-        .query(deduplicatedSummaryMapper(deduplicator))
-        .list();
+    return jdbcClient.sql(sql).params(params).query(deduplicatedSummaryMapper(deduplicator)).list();
   }
 
   @Override
@@ -196,8 +188,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
       params.put("enr_sampleAttrIds", sampleAttributeIds);
       params.put("enr_sampleUniqueIds", sampleUniqueIds);
       unionBranches.add(
-          buildEnrichmentCountBranch(
-              "sample", "enr_sampleAttrIds", "enr_sampleUniqueIds", false));
+          buildEnrichmentCountBranch("sample", "enr_sampleAttrIds", "enr_sampleUniqueIds", false));
     }
     if (patientAttributeIds != null
         && !patientAttributeIds.isEmpty()
@@ -254,11 +245,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
         buildFetchSelectPrefix("SUMMARY", clinicalDataType)
             + buildFetchWhereClause(uniqueIds, attributeIds, studyIds, clinicalDataType, params);
     StringDeduplicator deduplicator = new StringDeduplicator(128);
-    return jdbcClient
-        .sql(sql)
-        .params(params)
-        .query(deduplicatedSummaryMapper(deduplicator))
-        .list();
+    return jdbcClient.sql(sql).params(params).query(deduplicatedSummaryMapper(deduplicator)).list();
   }
 
   @Override
@@ -321,11 +308,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
 
     String sql = String.join(" UNION ALL ", unionBranches);
     StringDeduplicator deduplicator = new StringDeduplicator(256);
-    return jdbcClient
-        .sql(sql)
-        .params(params)
-        .query(deduplicatedSummaryMapper(deduplicator))
-        .list();
+    return jdbcClient.sql(sql).params(params).query(deduplicatedSummaryMapper(deduplicator)).list();
   }
 
   @Override
@@ -417,8 +400,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
     return sql.toString();
   }
 
-  private static String buildFetchSelectPrefix(
-      String mode, ClinicalDataType clinicalDataType) {
+  private static String buildFetchSelectPrefix(String mode, ClinicalDataType clinicalDataType) {
     String sampleExpr =
         clinicalDataType == ClinicalDataType.SAMPLE
             ? "replaceOne(cd.sample_unique_id, concat(cd.cancer_study_identifier, '_'), '')"
@@ -492,8 +474,7 @@ public class JdbcClinicalDataRepository implements ClinicalDataRepository {
         isConflicting
             ? " LEFT JOIN sample_derived AS sd ON cdd.patient_unique_id = sd.patient_unique_id"
             : "";
-    String studyClause =
-        hasStudyIds ? "cdd.cancer_study_identifier IN (:cdc_studyIds) AND " : "";
+    String studyClause = hasStudyIds ? "cdd.cancer_study_identifier IN (:cdc_studyIds) AND " : "";
     String cohortClause =
         "sample".equals(type)
             ? "cdd.sample_unique_id IN (" + sampleCohortSubquery + ")"

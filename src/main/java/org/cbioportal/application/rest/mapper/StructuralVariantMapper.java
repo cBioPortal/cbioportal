@@ -1,52 +1,43 @@
 package org.cbioportal.application.rest.mapper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
-import java.util.Map;
 import org.cbioportal.application.rest.response.StructuralVariantDTO;
-import org.cbioportal.legacy.model.StructuralVariant;
-import org.cbioportal.legacy.utils.Encoder;
+import org.cbioportal.domain.genomic.sv.StructuralVariant;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
-@Mapper(imports = Encoder.class)
+@Mapper(imports = JsonAnnotationMapperUtil.class)
 public interface StructuralVariantMapper {
   StructuralVariantMapper INSTANCE = Mappers.getMapper(StructuralVariantMapper.class);
-  ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
   @Mapping(
-      target = "uniqueSampleKey",
+      target = "site1Position",
       expression =
-          "java( Encoder.calculateBase64(structuralVariant.getSampleId(), structuralVariant.getStudyId()) )")
+          "java(structuralVariant.site1Position() == null ? null : structuralVariant.site1Position().intValue())")
   @Mapping(
-      target = "uniquePatientKey",
+      target = "site2Position",
       expression =
-          "java( Encoder.calculateBase64(structuralVariant.getPatientId(), structuralVariant.getStudyId()) )")
+          "java(structuralVariant.site2Position() == null ? null : structuralVariant.site2Position().intValue())")
+  @Mapping(
+      target = "length",
+      expression =
+          "java(structuralVariant.length() == null ? null : structuralVariant.length().intValue())")
+  @Mapping(
+      target = "dnaSupport",
+      expression =
+          "java(structuralVariant.dnaSupport() == null ? null : structuralVariant.dnaSupport().toString())")
+  @Mapping(
+      target = "rnaSupport",
+      expression =
+          "java(structuralVariant.rnaSupport() == null ? null : structuralVariant.rnaSupport().toString())")
+  @Mapping(target = "driverFilterAnn", source = "driverFilterAnnotation")
+  @Mapping(target = "driverTiersFilterAnn", source = "driverTiersFilterAnnotation")
   @Mapping(
       target = "namespaceColumns",
-      expression = "java(toNamespaceColumns(structuralVariant.getAnnotationJson()))")
+      expression =
+          "java(JsonAnnotationMapperUtil.parseNestedNamespaceMap(structuralVariant.annotationJson()))")
   StructuralVariantDTO toDto(StructuralVariant structuralVariant);
 
   List<StructuralVariantDTO> toDtos(List<StructuralVariant> structuralVariants);
-
-  default Map<String, Map<String, Object>> toNamespaceColumns(Object annotationJson) {
-    if (annotationJson == null) {
-      return null;
-    }
-    if (annotationJson instanceof Map<?, ?> map) {
-      @SuppressWarnings("unchecked")
-      Map<String, Map<String, Object>> castMap = (Map<String, Map<String, Object>>) map;
-      return castMap;
-    }
-    try {
-      return OBJECT_MAPPER.readValue(
-          annotationJson.toString(), new TypeReference<Map<String, Map<String, Object>>>() {});
-    } catch (JsonProcessingException e) {
-      throw new IllegalArgumentException(
-          "Failed to parse structural variant annotation JSON for namespaceColumns", e);
-    }
-  }
 }

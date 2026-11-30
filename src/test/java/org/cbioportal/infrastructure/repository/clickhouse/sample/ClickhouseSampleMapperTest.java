@@ -554,7 +554,7 @@ public class ClickhouseSampleMapperTest {
             "-02",
             null,
             null,
-            "sampleId",
+            "stableId",
             "ASC");
     assertKeywordFilteredSamplesSummary(keywordFilteredSamplesForAccAndTcgaAndGenie);
     assertNull(keywordFilteredSamplesForAccAndTcgaAndGenie.getFirst().sequenced());
@@ -655,7 +655,7 @@ public class ClickhouseSampleMapperTest {
             "-02",
             null,
             null,
-            "sampleId",
+            "stableId",
             "ASC");
     assertKeywordFilteredSamplesDetailed(keywordFilteredSamplesForAccAndTcgaAndGenie);
   }

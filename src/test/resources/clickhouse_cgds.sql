@@ -604,8 +604,8 @@ CREATE TABLE embedding_data
     `embedding_definition_id` Int32,
     `patient_id` String,
     `sample_id` String,
-    `x` Float32,
-    `y` Float32,
+    `x` Float64,
+    `y` Float64,
     `custom_attribute` String,
     `study_id` Int32,
 )

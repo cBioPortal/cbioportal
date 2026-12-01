@@ -43,6 +43,21 @@ public class AlterationFilterTest {
   }
 
   @Test
+  public void geneFilterQueryTierSelectionSurvivesSerialization() throws Exception {
+    // Study View gene filters arrive as GeneFilterQuery JSON, so they go through the same setter.
+    GeneFilterQuery query =
+        mapper.readValue(
+            "{\"hugoGeneSymbol\":\"BRCA1\",\"tiersBooleanMap\":{\"Tier 1\":true,\"Tier 2\":false}}",
+            GeneFilterQuery.class);
+
+    GeneFilterQuery restored =
+        mapper.readValue(mapper.writeValueAsString(query), GeneFilterQuery.class);
+
+    assertEquals(Map.of("Tier 1", true, "Tier 2", false), restored.getTiersBooleanMap());
+    assertFalse(restored.getSelectedTiers().hasAll());
+  }
+
+  @Test
   public void defaultFilterStillSelectsAllTiers() throws Exception {
     assertTrue(roundTrip(new AlterationFilter()).getSelectedTiers().hasAll());
   }

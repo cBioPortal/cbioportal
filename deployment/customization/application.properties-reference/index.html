@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="turbo-cache-control" content="no-cache" data-turbo-track="reload" data-track-token="4.6.0.849477802711">
+    <meta name="turbo-cache-control" content="no-cache" data-turbo-track="reload" data-track-token="4.6.0.849477854419">
 
     <!-- See retype.com -->
     <meta name="generator" content="Retype 4.6.0">
@@ -47,12 +47,12 @@
     <script data-cfasync="false">(function(){var cl=document.documentElement.classList,ls=localStorage.getItem("retype_scheme"),hd=cl.contains("dark"),hl=cl.contains("light"),wm=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;if(ls==="dark"||(!ls&&wm&&!hd&&!hl)){cl.remove("light");cl.add("dark")}else if(ls==="light"||(!ls&&!wm&&!hd&&!hl)){cl.remove("dark");cl.add("light")}})();</script>
 
     <link id="retype-favicon" rel="icon" href="../../../images/cbio-logo.png" />
-    <link href="../../../resources/css/retype.css?v=4.6.0.849477802711" rel="stylesheet">
+    <link href="../../../resources/css/retype.css?v=4.6.0.849477854419" rel="stylesheet">
 
-    <script data-cfasync="false" src="../../../resources/js/config.js?v=4.6.0.849477802711" data-turbo-eval="false" defer></script>
+    <script data-cfasync="false" src="../../../resources/js/config.js?v=4.6.0.849477854419" data-turbo-eval="false" defer></script>
     <script data-cfasync="false" src="../../../resources/js/retype.js?v=4.6.0" data-turbo-eval="false" defer></script>
-    <script id="lunr-js" data-cfasync="false" src="../../../resources/js/lunr.js?v=4.6.0.849477802711" data-turbo-eval="false" defer></script>
-    <script id="prism-js" data-cfasync="false" src="../../../resources/js/prism.js?v=4.6.0.849477802711" defer></script>
+    <script id="lunr-js" data-cfasync="false" src="../../../resources/js/lunr.js?v=4.6.0.849477854419" data-turbo-eval="false" defer></script>
+    <script id="prism-js" data-cfasync="false" src="../../../resources/js/prism.js?v=4.6.0.849477854419" defer></script>
     <link href="../../../resources/css/katex.css?v=4.6.0" rel="stylesheet">
     <script id="katex-js" data-cfasync="false" src="../../../resources/js/katex.js?v=4.6.0" defer></script>
 
@@ -622,6 +622,13 @@ instance. To enable the viewer, configure its URL:</p>
 <pre translate="no" class="language-properties"><code v-pre class="language-properties">wsi.tile_server.url=https://cbioportal.example.org/wsi</code></pre>
 </doc-codeblock></div>
 <p>If this property is unset, the viewer is hidden.</p>
+<p>The study&#x27;s clinical files can also carry six slide-count attributes, which
+the Study View shows: <code translate="no" v-pre>WSI_{SAMPLE,PATIENT}_SLIDE_COUNT</code> and the part- and
+block-matched <code translate="no" v-pre>WSI_{SAMPLE,PATIENT}_{PART,BLOCK}_MATCHED_SLIDE_COUNT</code>
+(<code translate="no" v-pre>NUMBER</code>). They count the slides the viewer can open: sample counts cover
+matched slides, patient counts include unmatched slides. The part- and
+block-matched counts don&#x27;t overlap: a slide matched to a block is counted only
+as block-matched. A sample or patient without a viewable slide has <code translate="no" v-pre>NA</code>.</p>
 <p><strong>Note:</strong> This is an internal MSK prototype. The tile server checks access by
 calling <code translate="no" v-pre>GET /api/studies/{studyId}</code> with the user&#x27;s session cookie at the
 ingress.</p>

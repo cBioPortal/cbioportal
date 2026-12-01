@@ -78,15 +78,42 @@ public class FrontendIndexController {
 
   @GetMapping({
     "/",
+    "/study",
     "/study/**",
+    "/results",
     "/results/**",
+    "/patient",
     "/patient/**",
+    "/mutation_mapper",
     "/mutation_mapper/**",
+    "/comparison",
     "/comparison/**",
+    "/loading",
+    "/loading/**",
+    "/restore",
+    "/restore/**",
+    "/encodedRedirect",
+    "/encodedRedirect/**",
+    "/index.do",
+    "/index.do/**",
+    "/case.do",
+    "/case.do/**",
+    "/oncoprinter",
     "/oncoprinter/**",
+    "/datasets",
     "/datasets/**",
+    "/ln",
+    "/ln/**",
+    "/webAPI",
+    "/webAPI/**",
+    "/news",
     "/news/**",
-    "/visualize/**"
+    "/visualize",
+    "/visualize/**",
+    "/oncotree2genes",
+    "/oncotree2genes/**",
+    "/wsi",
+    "/wsi/**"
   })
   public String renderIndex(HttpServletRequest request, Authentication authentication, Model model)
       throws JsonProcessingException {
@@ -96,8 +123,8 @@ public class FrontendIndexController {
 
     JSONObject postData = new JSONObject();
 
-    //		String baseUrl = requestUtils.getBaseUrl(request);
-    //		JSONObject postData = requestUtils.getPostData(request);
+    // String baseUrl = requestUtils.getBaseUrl(request);
+    // JSONObject postData = requestUtils.getPostData(request);
 
     model.addAttribute(
         "propertiesJson",

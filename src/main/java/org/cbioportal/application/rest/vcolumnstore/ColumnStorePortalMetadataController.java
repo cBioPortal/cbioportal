@@ -377,12 +377,32 @@ public class ColumnStorePortalMetadataController {
       if (attrId == null || attrId.isBlank()) {
         continue;
       }
+      org.cbioportal.domain.studyview.DataBinMethod method =
+          resolveDataBinMethod(attrFilter, dataBinMethod);
+
+      if (method == org.cbioportal.domain.studyview.DataBinMethod.CUSTOM
+          && attrFilter.customBins() != null
+          && !attrFilter.customBins().isEmpty()) {
+        List<Double> cutpoints =
+            attrFilter.customBins().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(java.math.BigDecimal::doubleValue)
+                .distinct()
+                .sorted()
+                .toList();
+        if (!cutpoints.isEmpty()) {
+          results.addAll(buildCutpointBins(studyIds, attrId, cutpoints, true, true));
+        }
+        continue;
+      }
+
       String statsSql =
           """
           SELECT
               min(v) AS min_val,
               max(v) AS max_val,
               quantileExact(0.25)(v) AS q1,
+              quantileExact(0.50)(v) AS q2,
               quantileExact(0.75)(v) AS q3,
               count() AS cnt
           FROM (
@@ -404,17 +424,65 @@ public class ColumnStorePortalMetadataController {
                         rs.getDouble("min_val"),
                         rs.getDouble("max_val"),
                         rs.getDouble("q1"),
+                        rs.getDouble("q2"),
                         rs.getDouble("q3"),
                         rs.getLong("cnt")
                       })
               .single();
-      if (stats[4] == 0) {
+      if (stats[5] == 0) {
         continue;
       }
       double minVal = stats[0];
       double maxVal = stats[1];
       double q1 = stats[2];
-      double q3 = stats[3];
+      double q2 = stats[3];
+      double q3 = stats[4];
+
+      if (method == org.cbioportal.domain.studyview.DataBinMethod.MEDIAN) {
+        results.addAll(buildCutpointBins(studyIds, attrId, List.of(q2), true, true));
+        continue;
+      }
+
+      if (method == org.cbioportal.domain.studyview.DataBinMethod.QUARTILE) {
+        List<Double> cutpoints =
+            java.util.stream.Stream.of(q1, q2, q3).distinct().sorted().toList();
+        results.addAll(buildCutpointBins(studyIds, attrId, cutpoints, true, true));
+        continue;
+      }
+
+      if (method == org.cbioportal.domain.studyview.DataBinMethod.GENERATE
+          && attrFilter.binsGeneratorConfig() != null
+          && attrFilter.binsGeneratorConfig().binSize() != null
+          && attrFilter.binsGeneratorConfig().binSize().doubleValue() > 0) {
+        var cfg = attrFilter.binsGeneratorConfig();
+        double step = cfg.binSize().doubleValue();
+        double firstEdge =
+            cfg.minBinCutoff() != null
+                ? cfg.minBinCutoff().doubleValue()
+                : Math.floor(minVal / step) * step;
+        double lastEdge =
+            cfg.maxBinCutoff() != null
+                ? cfg.maxBinCutoff().doubleValue()
+                : Math.ceil(maxVal / step) * step;
+        if (lastEdge < firstEdge) {
+          lastEdge = firstEdge;
+        }
+        List<Double> cutpoints = new java.util.ArrayList<>();
+        int maxSteps = 200;
+        for (int i = 0; i <= maxSteps; i++) {
+          double edge = roundBinEdge(firstEdge + i * step);
+          cutpoints.add(edge);
+          if (edge >= lastEdge) {
+            break;
+          }
+        }
+        boolean hasLowerTail = cfg.minBinCutoff() != null || minVal <= firstEdge;
+        boolean hasUpperTail =
+            cfg.maxBinCutoff() != null || maxVal > cutpoints.get(cutpoints.size() - 1);
+        results.addAll(buildCutpointBins(studyIds, attrId, cutpoints, hasLowerTail, hasUpperTail));
+        continue;
+      }
+
       double iqr = q3 - q1;
       double lowerFence = iqr > 0 ? Math.max(minVal, q1 - 1.5 * iqr) : minVal;
       double upperFence = iqr > 0 ? Math.min(maxVal, q3 + 1.5 * iqr) : maxVal;
@@ -496,6 +564,95 @@ public class ColumnStorePortalMetadataController {
       }
     }
     return ResponseEntity.ok(results);
+  }
+
+  static org.cbioportal.domain.studyview.DataBinMethod resolveDataBinMethod(
+      org.cbioportal.domain.studyview.ClinicalDataBinFilter attrFilter, String dataBinMethodParam) {
+    if (attrFilter.binMethod() != null) {
+      return attrFilter.binMethod();
+    }
+    if (dataBinMethodParam != null && !dataBinMethodParam.isBlank()) {
+      try {
+        return org.cbioportal.domain.studyview.DataBinMethod.valueOf(
+            dataBinMethodParam.trim().toUpperCase(java.util.Locale.ROOT));
+      } catch (IllegalArgumentException ignored) {
+        // Fall through to customBins / default
+      }
+    }
+    if (attrFilter.customBins() != null && !attrFilter.customBins().isEmpty()) {
+      return org.cbioportal.domain.studyview.DataBinMethod.CUSTOM;
+    }
+    return null;
+  }
+
+  private List<Map<String, Object>> buildCutpointBins(
+      List<String> studyIds,
+      String attrId,
+      List<Double> cutpoints,
+      boolean includeLowerTail,
+      boolean includeUpperTail) {
+    int k = cutpoints.size();
+    StringBuilder caseExpr = new StringBuilder("CASE");
+    Map<String, Object> params = new LinkedHashMap<>();
+    params.put("studyIds", studyIds);
+    params.put("attrId", attrId);
+    for (int i = 0; i < k; i++) {
+      String pName = "c" + i;
+      caseExpr.append(" WHEN v <= :").append(pName).append(" THEN ").append(i - 1);
+      params.put(pName, cutpoints.get(i));
+    }
+    caseExpr.append(" ELSE ").append(k - 1).append(" END");
+
+    String sql =
+        "SELECT "
+            + caseExpr
+            + " AS bin_idx, COUNT(*) AS cnt FROM ("
+            + " SELECT toFloat64OrNull(attribute_value) AS v"
+            + " FROM clinical_data_derived"
+            + " WHERE cancer_study_identifier IN (:studyIds)"
+            + " AND attribute_name = :attrId"
+            + " AND toFloat64OrNull(attribute_value) IS NOT NULL"
+            + ") t GROUP BY bin_idx ORDER BY bin_idx ASC";
+
+    Map<Long, Long> countsByIdx = new LinkedHashMap<>();
+    jdbcClient
+        .sql(sql)
+        .params(params)
+        .query(
+            (rs, rowNum) -> {
+              countsByIdx.put(rs.getLong("bin_idx"), rs.getLong("cnt"));
+              return null;
+            })
+        .list();
+
+    List<Map<String, Object>> bins = new java.util.ArrayList<>();
+    long lowerCnt = countsByIdx.getOrDefault(-1L, 0L);
+    if (includeLowerTail || lowerCnt > 0) {
+      Map<String, Object> lowBin = new LinkedHashMap<>();
+      lowBin.put("specialValue", "<=");
+      lowBin.put("end", roundBinEdge(cutpoints.get(0)));
+      lowBin.put("count", lowerCnt);
+      lowBin.put("attributeId", attrId);
+      bins.add(lowBin);
+    }
+    for (int i = 0; i < k - 1; i++) {
+      Map<String, Object> midBin = new LinkedHashMap<>();
+      midBin.put("start", roundBinEdge(cutpoints.get(i)));
+      midBin.put("end", roundBinEdge(cutpoints.get(i + 1)));
+      midBin.put("count", countsByIdx.getOrDefault((long) i, 0L));
+      midBin.put("attributeId", attrId);
+      bins.add(midBin);
+    }
+    long upperCnt = countsByIdx.getOrDefault((long) (k - 1), 0L);
+    if (includeUpperTail || upperCnt > 0) {
+      Map<String, Object> highBin = new LinkedHashMap<>();
+      highBin.put("specialValue", ">");
+      highBin.put("start", roundBinEdge(cutpoints.get(k - 1)));
+      highBin.put("count", upperCnt);
+      highBin.put("attributeId", attrId);
+      bins.add(highBin);
+    }
+    return bins;
   }
 
   private static double niceBinStep(double range, int targetBins) {

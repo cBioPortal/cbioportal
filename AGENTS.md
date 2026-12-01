@@ -38,6 +38,7 @@ Controllers serving only public/reference data do not need authorization. These 
 - `CacheController` / `CacheStatsController` — operational
 - `IndexPageController` / `LoginPageController` — UI pages
 - `PublicVirtualStudiesController` — explicitly public
+- `ColumnStoreSessionController` — stores opaque client UI session state (comparison groups, virtual study definitions, page settings) without reading study data tables; actual study data queries triggered when loading a session go through study-authorized endpoints
 
 The following controllers have known authorization gaps that are tracked as TODOs:
 - `MutationCountController` — returns aggregate mutation counts across all studies with no study IDs in the request or response; `@PostFilter` is not applicable; authorization approach needs further investigation

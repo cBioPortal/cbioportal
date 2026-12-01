@@ -239,7 +239,7 @@ public class JdbcClinicalEventRepository implements ClinicalEventRepository {
             .query(idOnly ? ID_EVENT_ROW_MAPPER : SUMMARY_EVENT_ROW_MAPPER)
             .list();
 
-    if (projection == ProjectionType.DETAILED && !events.isEmpty()) {
+    if (!idOnly && !events.isEmpty()) {
       List<Integer> eventIds = events.stream().map(ClinicalEvent::clinicalEventId).toList();
       List<ClinicalEventData> eventData = getDataOfClinicalEvents(eventIds);
       Map<Integer, List<ClinicalEventData>> dataByEventId = new LinkedHashMap<>();

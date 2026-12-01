@@ -9,7 +9,10 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.UUID;
 import org.cbioportal.domain.clinical.ClinicalData;
+import org.cbioportal.domain.clinical.ClinicalEvent;
 import org.cbioportal.domain.clinical.repository.ClinicalDataRepository;
+import org.cbioportal.domain.clinical.repository.ClinicalEventRepository;
+import org.cbioportal.domain.common.ProjectionType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,7 +44,21 @@ class ColumnStoreRemainingLegacyControllerTest {
         .thenReturn(
             List.of(ClinicalData.summary(1, "P01_Pri", "P01", "lgg_ucsf_2014", "AGE", "28")));
 
-    controller = new ColumnStoreRemainingLegacyController(jdbcClient, clinicalDataRepository);
+    ClinicalEventRepository clinicalEventRepository = mock(ClinicalEventRepository.class);
+    when(clinicalEventRepository.getPatientClinicalEvents(
+            any(),
+            any(),
+            any(),
+            org.mockito.ArgumentMatchers.anyInt(),
+            org.mockito.ArgumentMatchers.anyInt(),
+            any(),
+            any()))
+        .thenReturn(
+            List.of(ClinicalEvent.summary(1, "Specimen", "P01", "lgg_ucsf_2014", 124, null)));
+
+    controller =
+        new ColumnStoreRemainingLegacyController(
+            jdbcClient, clinicalDataRepository, clinicalEventRepository);
   }
 
   @Test
@@ -73,7 +90,17 @@ class ColumnStoreRemainingLegacyControllerTest {
             .getBody()
             .size());
 
-    assertEquals(1, controller.getPatientClinicalData("lgg_ucsf_2014", "P01").getBody().size());
-    assertEquals(1, controller.getSampleClinicalData("lgg_ucsf_2014", "P01_Pri").getBody().size());
+    assertEquals(
+        1,
+        controller
+            .getPatientClinicalData("lgg_ucsf_2014", "P01", ProjectionType.SUMMARY)
+            .getBody()
+            .size());
+    assertEquals(
+        1,
+        controller
+            .getSampleClinicalData("lgg_ucsf_2014", "P01_Pri", ProjectionType.SUMMARY)
+            .getBody()
+            .size());
   }
 }

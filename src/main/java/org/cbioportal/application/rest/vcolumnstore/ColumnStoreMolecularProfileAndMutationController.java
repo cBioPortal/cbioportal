@@ -522,4 +522,121 @@ public class ColumnStoreMolecularProfileAndMutationController {
     }
     return ResponseEntity.ok(Collections.emptyList());
   }
+
+  public record VariantCountIdentifier(Integer entrezGeneId, String keyword) {}
+
+  public record VariantCountDTO(
+      String molecularProfileId,
+      Integer entrezGeneId,
+      String keyword,
+      long numberOfSamples,
+      long numberOfSamplesWithMutationInGene,
+      long numberOfSamplesWithKeyword) {}
+
+  @PostMapping(
+      value = "/molecular-profiles/{molecularProfileId}/variant-counts/fetch",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<VariantCountDTO>> fetchVariantCounts(
+      @PathVariable String molecularProfileId,
+      @RequestBody(required = false) List<VariantCountIdentifier> variants) {
+    if (variants == null || variants.isEmpty()) {
+      return ResponseEntity.ok(Collections.emptyList());
+    }
+    List<Integer> geneIds =
+        variants.stream()
+            .map(VariantCountIdentifier::entrezGeneId)
+            .filter(java.util.Objects::nonNull)
+            .distinct()
+            .toList();
+    if (geneIds.isEmpty()) {
+      return ResponseEntity.ok(Collections.emptyList());
+    }
+    List<String> keywords =
+        variants.stream()
+            .map(VariantCountIdentifier::keyword)
+            .filter(k -> k != null && !k.isBlank())
+            .distinct()
+            .toList();
+
+    try {
+      long totalSamples =
+          jdbcClient
+              .sql(
+                  """
+                  SELECT COUNT(DISTINCT sp.sample_id)
+                  FROM sample_profile sp
+                  INNER JOIN genetic_profile gp ON sp.genetic_profile_id = gp.genetic_profile_id
+                  WHERE gp.stable_id = :profileId
+                  """)
+              .param("profileId", molecularProfileId)
+              .query((rs, rowNum) -> rs.getLong(1))
+              .single();
+
+      Map<Integer, Long> geneCounts = new LinkedHashMap<>();
+      jdbcClient
+          .sql(
+              """
+                  SELECT m.entrez_gene_id, COUNT(DISTINCT m.sample_id) AS cnt
+                  FROM mutation m
+                  INNER JOIN genetic_profile gp ON m.genetic_profile_id = gp.genetic_profile_id
+                  WHERE gp.stable_id = :profileId
+                    AND m.entrez_gene_id IN (:geneIds)
+                  GROUP BY m.entrez_gene_id
+                  """)
+          .param("profileId", molecularProfileId)
+          .param("geneIds", geneIds)
+          .query(
+              (rs, rowNum) -> {
+                geneCounts.put(rs.getInt(1), rs.getLong(2));
+                return null;
+              })
+          .list();
+
+      Map<String, Long> keywordCounts = new LinkedHashMap<>();
+      if (!keywords.isEmpty()) {
+        jdbcClient
+            .sql(
+                """
+                    SELECT m.entrez_gene_id, me.keyword, COUNT(DISTINCT m.sample_id) AS cnt
+                    FROM mutation m
+                    INNER JOIN mutation_event me ON m.mutation_event_id = me.mutation_event_id
+                    INNER JOIN genetic_profile gp ON m.genetic_profile_id = gp.genetic_profile_id
+                    WHERE gp.stable_id = :profileId
+                      AND m.entrez_gene_id IN (:geneIds)
+                      AND me.keyword IN (:keywords)
+                    GROUP BY m.entrez_gene_id, me.keyword
+                    """)
+            .param("profileId", molecularProfileId)
+            .param("geneIds", geneIds)
+            .param("keywords", keywords)
+            .query(
+                (rs, rowNum) -> {
+                  keywordCounts.put(rs.getInt(1) + "\u0000" + rs.getString(2), rs.getLong(3));
+                  return null;
+                })
+            .list();
+      }
+
+      List<VariantCountDTO> result = new java.util.ArrayList<>();
+      for (VariantCountIdentifier v : variants) {
+        if (v.entrezGeneId() == null) {
+          continue;
+        }
+        long geneCnt = geneCounts.getOrDefault(v.entrezGeneId(), 0L);
+        long kwCnt =
+            v.keyword() != null
+                ? keywordCounts.getOrDefault(v.entrezGeneId() + "\u0000" + v.keyword(), 0L)
+                : 0L;
+        if (geneCnt > 0 || kwCnt > 0) {
+          result.add(
+              new VariantCountDTO(
+                  molecularProfileId, v.entrezGeneId(), v.keyword(), totalSamples, geneCnt, kwCnt));
+        }
+      }
+      return ResponseEntity.ok(result);
+    } catch (Exception e) {
+      return ResponseEntity.ok(Collections.emptyList());
+    }
+  }
 }

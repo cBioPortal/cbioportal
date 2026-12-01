@@ -250,7 +250,7 @@ class ColumnStorePortalMetadataControllerTest {
             .param(any(), any())
             .query(any(org.springframework.jdbc.core.RowMapper.class))
             .single())
-        .thenReturn(new double[] {20.0, 100.0, 25.0, 45.0, 20.0});
+        .thenReturn(new double[] {20.0, 100.0, 25.0, 35.0, 45.0, 20.0});
     when(mockJdbc
             .sql(org.mockito.ArgumentMatchers.contains("multiIf"))
             .param(any(), any())
@@ -284,7 +284,7 @@ class ColumnStorePortalMetadataControllerTest {
             .param(any(), any())
             .query(any(org.springframework.jdbc.core.RowMapper.class))
             .single())
-        .thenReturn(new double[] {0.0, 0.0, 0.0, 0.0, 0.0});
+        .thenReturn(new double[] {0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
     assertTrue(
         binController
             .fetchClinicalDataBinCounts(
@@ -293,5 +293,126 @@ class ColumnStorePortalMetadataControllerTest {
             .isEmpty());
     // Cover fetchCopyNumberSegments
     assertEquals(200, controller.fetchCopyNumberSegments(null).getStatusCode().value());
+  }
+
+  @Test
+  void fetchClinicalDataBinCountsSupportsMedianQuartileCustomAndGenerate() {
+    JdbcClient mockJdbc = mock(JdbcClient.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
+    when(mockJdbc
+            .sql(org.mockito.ArgumentMatchers.contains("quantileExact"))
+            .param(any(), any())
+            .param(any(), any())
+            .query(any(org.springframework.jdbc.core.RowMapper.class))
+            .single())
+        .thenReturn(new double[] {10.0, 90.0, 25.0, 40.0, 60.0, 10.0});
+    when(mockJdbc
+            .sql(org.mockito.ArgumentMatchers.contains("CASE"))
+            .params(any(java.util.Map.class))
+            .query(any(org.springframework.jdbc.core.RowMapper.class))
+            .list())
+        .thenReturn(List.of());
+
+    var binController =
+        new ColumnStorePortalMetadataController(
+            mockJdbc, cnaRepository, "7.2.6", "m", "a", "a", "v", "v", "m", "m", "e", "u", false);
+    StudyViewFilter svf = mock(StudyViewFilter.class);
+    when(svf.studyIds()).thenReturn(List.of("lgg_ucsf_2014"));
+
+    // MEDIAN: 2 bins (<= 40.0 and > 40.0)
+    var medianAttr =
+        new ClinicalDataBinFilter(
+            "MUTATION_COUNT",
+            false,
+            null,
+            org.cbioportal.domain.studyview.DataBinMethod.MEDIAN,
+            null,
+            null,
+            null);
+    var medianBins =
+        binController
+            .fetchClinicalDataBinCounts(
+                new ClinicalDataBinCountFilter(List.of(medianAttr), svf), null)
+            .getBody();
+    assertEquals(2, medianBins.size());
+    assertEquals("<=", medianBins.get(0).get("specialValue"));
+    assertEquals(40.0, medianBins.get(0).get("end"));
+    assertEquals(">", medianBins.get(1).get("specialValue"));
+    assertEquals(40.0, medianBins.get(1).get("start"));
+
+    // QUARTILE: 4 bins (<= 25, 25-40, 40-60, > 60)
+    var quartileAttr =
+        new ClinicalDataBinFilter(
+            "MUTATION_COUNT",
+            false,
+            null,
+            org.cbioportal.domain.studyview.DataBinMethod.QUARTILE,
+            null,
+            null,
+            null);
+    var quartileBins =
+        binController
+            .fetchClinicalDataBinCounts(
+                new ClinicalDataBinCountFilter(List.of(quartileAttr), svf), null)
+            .getBody();
+    assertEquals(4, quartileBins.size());
+    assertEquals(25.0, quartileBins.get(0).get("end"));
+    assertEquals(25.0, quartileBins.get(1).get("start"));
+    assertEquals(40.0, quartileBins.get(1).get("end"));
+    assertEquals(40.0, quartileBins.get(2).get("start"));
+    assertEquals(60.0, quartileBins.get(2).get("end"));
+    assertEquals(60.0, quartileBins.get(3).get("start"));
+
+    // GENERATE with BinsGeneratorConfig(binSize=20, min=20, max=60)
+    var genAttr =
+        new ClinicalDataBinFilter(
+            "MUTATION_COUNT",
+            false,
+            null,
+            org.cbioportal.domain.studyview.DataBinMethod.GENERATE,
+            new org.cbioportal.domain.studyview.BinsGeneratorConfig(
+                java.math.BigDecimal.valueOf(20),
+                java.math.BigDecimal.valueOf(20),
+                java.math.BigDecimal.valueOf(60)),
+            null,
+            null);
+    var genBins =
+        binController
+            .fetchClinicalDataBinCounts(new ClinicalDataBinCountFilter(List.of(genAttr), svf), null)
+            .getBody();
+    // <=20, 20-40, 40-60, >60
+    assertEquals(4, genBins.size());
+    assertEquals(20.0, genBins.get(0).get("end"));
+    assertEquals(60.0, genBins.get(3).get("start"));
+
+    // CUSTOM against real H2 with toFloat64OrNull alias
+    jdbcClient
+        .sql(
+            "CREATE ALIAS IF NOT EXISTS toFloat64OrNull AS 'Double toFloat64OrNull(String s) { try { return s == null ? null : Double.valueOf(s); } catch (Exception e) { return null; } }'")
+        .update();
+    var customAttr =
+        new ClinicalDataBinFilter(
+            "AGE",
+            false,
+            List.of(java.math.BigDecimal.valueOf(30), java.math.BigDecimal.valueOf(50)),
+            org.cbioportal.domain.studyview.DataBinMethod.CUSTOM,
+            null,
+            null,
+            null);
+    var customBins =
+        controller
+            .fetchClinicalDataBinCounts(
+                new ClinicalDataBinCountFilter(List.of(customAttr), svf), null)
+            .getBody();
+    // Seeded AGE values in H2 are 28 and 42 -> <=30 has 1, 30-50 has 1, >50 has 0
+    assertEquals(3, customBins.size());
+    assertEquals("<=", customBins.get(0).get("specialValue"));
+    assertEquals(30.0, customBins.get(0).get("end"));
+    assertEquals(1L, customBins.get(0).get("count"));
+    assertEquals(30.0, customBins.get(1).get("start"));
+    assertEquals(50.0, customBins.get(1).get("end"));
+    assertEquals(1L, customBins.get(1).get("count"));
+    assertEquals(">", customBins.get(2).get("specialValue"));
+    assertEquals(50.0, customBins.get(2).get("start"));
+    assertEquals(0L, customBins.get(2).get("count"));
   }
 }

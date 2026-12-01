@@ -15,11 +15,11 @@ public interface SampleMapper {
   @Mapping(
       target = "uniqueSampleKey",
       expression =
-          "java(sample.uniqueSampleKey() != null ? sample.uniqueSampleKey() : StudyTokenUtils.calculateBase64(sample.sampleId(), sample.studyId()))")
+          "java(sample.sampleId() != null && sample.studyId() != null ? StudyTokenUtils.calculateBase64(sample.sampleId(), sample.studyId()) : sample.uniqueSampleKey())")
   @Mapping(
       target = "uniquePatientKey",
       expression =
-          "java(sample.uniquePatientKey() != null ? sample.uniquePatientKey() : StudyTokenUtils.calculateBase64(sample.patientId(), sample.studyId()))")
+          "java(sample.patientId() != null && sample.studyId() != null ? StudyTokenUtils.calculateBase64(sample.patientId(), sample.studyId()) : sample.uniquePatientKey())")
   SampleDTO toSampleDTO(Sample sample);
 
   List<SampleDTO> toDtos(List<Sample> samples);

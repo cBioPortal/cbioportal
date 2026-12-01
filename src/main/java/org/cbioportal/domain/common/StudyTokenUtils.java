@@ -21,7 +21,9 @@ public final class StudyTokenUtils {
       return null;
     }
     String raw = entityId + DELIMITER + studyId;
-    return Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    return Base64.getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
   }
 
   public static DecodedUniqueKey decodeBase64Key(String uniqueKey) {

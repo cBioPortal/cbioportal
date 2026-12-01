@@ -64,16 +64,16 @@ public class ColumnStoreGeneController {
     StringBuilder sql =
         new StringBuilder(
             """
-				SELECT
-				    entrez_gene_id,
-				    hugo_gene_symbol,
-				    type,
-				    genetic_entity_id,
-				    cytoband,
-				    length
-				FROM gene
-				WHERE 1=1
-				""");
+            SELECT
+                entrez_gene_id,
+                hugo_gene_symbol,
+                type,
+                genetic_entity_id,
+                cytoband,
+                length
+            FROM gene
+            WHERE 1=1
+            """);
 
     if (keyword != null && !keyword.isBlank()) {
       sql.append(" AND hugo_gene_symbol LIKE :keyword");
@@ -127,16 +127,16 @@ public class ColumnStoreGeneController {
     String sql =
         String.format(
             """
-				SELECT
-				    entrez_gene_id,
-				    hugo_gene_symbol,
-				    type,
-				    genetic_entity_id,
-				    cytoband,
-				    length
-				FROM gene
-				WHERE %s IN (:geneIds)
-				""",
+            SELECT
+                entrez_gene_id,
+                hugo_gene_symbol,
+                type,
+                genetic_entity_id,
+                cytoband,
+                length
+            FROM gene
+            WHERE %s IN (:geneIds)
+            """,
             column);
 
     try {
@@ -256,17 +256,62 @@ public class ColumnStoreGeneController {
 
   public record GenePanelDataFilter(String sampleListId, List<String> sampleIds) {}
 
-  public record SampleMolecularIdentifierGroup(String molecularProfileId, List<String> sampleIds) {}
+  public record SampleMolecularIdentifierGroup(
+      String molecularProfileId, String sampleId, List<String> sampleIds) {
+    public SampleMolecularIdentifierGroup(String molecularProfileId, List<String> sampleIds) {
+      this(molecularProfileId, null, sampleIds);
+    }
+  }
 
   public record GenePanelDataMultipleStudyFilter(
       List<SampleMolecularIdentifierGroup> sampleMolecularIdentifiers,
       List<String> molecularProfileIds) {}
 
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public record GenePanelDataDTO(
+      String uniqueSampleKey,
+      String uniquePatientKey,
+      String molecularProfileId,
+      String sampleId,
+      String patientId,
+      String studyId,
+      String genePanelId,
+      Boolean profiled) {}
+
+  private static GenePanelDataDTO toGenePanelDataDTO(GenePanelData d) {
+    String uniqueSampleKey =
+        d.sampleId() != null && d.studyId() != null
+            ? java.util.Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(
+                    (d.sampleId() + ":" + d.studyId())
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+            : null;
+    String uniquePatientKey =
+        d.patientId() != null && d.studyId() != null
+            ? java.util.Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(
+                    (d.patientId() + ":" + d.studyId())
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+            : null;
+    return new GenePanelDataDTO(
+        uniqueSampleKey,
+        uniquePatientKey,
+        d.molecularProfileId(),
+        d.sampleId(),
+        d.patientId(),
+        d.studyId(),
+        d.genePanelId(),
+        d.profiled());
+  }
+
   @PostMapping(
       value = "/gene-panel-data/fetch",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<GenePanelData>> fetchGenePanelData(
+  public ResponseEntity<List<GenePanelDataDTO>> fetchGenePanelData(
       @RequestBody(required = false) GenePanelDataMultipleStudyFilter request) {
     if (request == null) {
       return ResponseEntity.ok(Collections.emptyList());
@@ -275,19 +320,36 @@ public class ColumnStoreGeneController {
       try (var stream =
           genePanelRepository.streamGenePanelDataByMolecularProfileIds(
               request.molecularProfileIds())) {
-        return ResponseEntity.ok(stream.toList());
+        return ResponseEntity.ok(
+            stream.map(ColumnStoreGeneController::toGenePanelDataDTO).toList());
       }
     }
     if (request.sampleMolecularIdentifiers() != null
         && !request.sampleMolecularIdentifiers().isEmpty()) {
-      List<GenePanelData> results = new java.util.ArrayList<>();
+      Map<String, List<String>> sampleIdsByProfile = new java.util.LinkedHashMap<>();
       for (SampleMolecularIdentifierGroup group : request.sampleMolecularIdentifiers()) {
-        if (group.molecularProfileId() != null
-            && group.sampleIds() != null
-            && !group.sampleIds().isEmpty()) {
-          results.addAll(
-              genePanelRepository.getGenePanelDataBySampleIds(
-                  group.molecularProfileId(), group.sampleIds()));
+        if (group.molecularProfileId() == null) {
+          continue;
+        }
+        List<String> bucket =
+            sampleIdsByProfile.computeIfAbsent(
+                group.molecularProfileId(), k -> new java.util.ArrayList<>());
+        if (group.sampleId() != null && !group.sampleId().isBlank()) {
+          bucket.add(group.sampleId());
+        }
+        if (group.sampleIds() != null && !group.sampleIds().isEmpty()) {
+          bucket.addAll(group.sampleIds());
+        }
+      }
+      List<GenePanelDataDTO> results = new java.util.ArrayList<>();
+      for (Map.Entry<String, List<String>> entry : sampleIdsByProfile.entrySet()) {
+        if (!entry.getValue().isEmpty()) {
+          genePanelRepository
+              .getGenePanelDataBySampleIds(
+                  entry.getKey(), entry.getValue().stream().distinct().toList())
+              .stream()
+              .map(ColumnStoreGeneController::toGenePanelDataDTO)
+              .forEach(results::add);
         }
       }
       return ResponseEntity.ok(results);
@@ -299,7 +361,7 @@ public class ColumnStoreGeneController {
       value = "/molecular-profiles/{molecularProfileId}/gene-panel-data/fetch",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<List<GenePanelData>> fetchGenePanelDataInProfile(
+  public ResponseEntity<List<GenePanelDataDTO>> fetchGenePanelDataInProfile(
       @PathVariable String molecularProfileId,
       @RequestBody(required = false) GenePanelDataFilter filter) {
     if (filter == null) {
@@ -307,12 +369,19 @@ public class ColumnStoreGeneController {
     }
     if (filter.sampleListId() != null && !filter.sampleListId().isBlank()) {
       return ResponseEntity.ok(
-          genePanelRepository.getGenePanelDataBySampleListId(
-              molecularProfileId, filter.sampleListId()));
+          genePanelRepository
+              .getGenePanelDataBySampleListId(molecularProfileId, filter.sampleListId())
+              .stream()
+              .map(ColumnStoreGeneController::toGenePanelDataDTO)
+              .toList());
     }
     if (filter.sampleIds() != null && !filter.sampleIds().isEmpty()) {
       return ResponseEntity.ok(
-          genePanelRepository.getGenePanelDataBySampleIds(molecularProfileId, filter.sampleIds()));
+          genePanelRepository
+              .getGenePanelDataBySampleIds(molecularProfileId, filter.sampleIds())
+              .stream()
+              .map(ColumnStoreGeneController::toGenePanelDataDTO)
+              .toList());
     }
     return ResponseEntity.ok(Collections.emptyList());
   }
@@ -323,14 +392,14 @@ public class ColumnStoreGeneController {
       @RequestParam(defaultValue = "SUMMARY") String projection) {
     String sql =
         """
-				SELECT
-				    id,
-				    name,
-				    desc_text,
-				    ref_link
-				FROM geneset
-				ORDER BY id ASC
-				""";
+        SELECT
+            id,
+            name,
+            desc_text,
+            ref_link
+        FROM geneset
+        ORDER BY id ASC
+        """;
     try {
       List<GenesetDTO> genesets =
           jdbcClient
@@ -357,11 +426,11 @@ public class ColumnStoreGeneController {
   public ResponseEntity<GenesetDTO> getGeneset(@PathVariable String genesetId) {
     String sql =
         """
-				SELECT id, name, desc_text, ref_link
-				FROM geneset
-				WHERE name = :genesetId OR toString(id) = :genesetId
-				LIMIT 1
-				""";
+        SELECT id, name, desc_text, ref_link
+        FROM geneset
+        WHERE name = :genesetId OR toString(id) = :genesetId
+        LIMIT 1
+        """;
     try {
       return jdbcClient
           .sql(sql)
@@ -394,10 +463,10 @@ public class ColumnStoreGeneController {
     }
     String sql =
         """
-				SELECT id, name, desc_text, ref_link
-				FROM geneset
-				WHERE name IN (:ids)
-				""";
+        SELECT id, name, desc_text, ref_link
+        FROM geneset
+        WHERE name IN (:ids)
+        """;
     try {
       List<GenesetDTO> genesets =
           jdbcClient
@@ -423,13 +492,13 @@ public class ColumnStoreGeneController {
   public ResponseEntity<List<GenesetVersionDTO>> getGenesetVersions() {
     String sql =
         """
-				SELECT
-				    external_data_source_name,
-				    external_data_source_version,
-				    external_data_source_desc,
-				    external_data_source_url
-				FROM external_data_source
-				""";
+        SELECT
+            external_data_source_name,
+            external_data_source_version,
+            external_data_source_desc,
+            external_data_source_url
+        FROM external_data_source
+        """;
     try {
       List<GenesetVersionDTO> versions =
           jdbcClient
@@ -453,13 +522,13 @@ public class ColumnStoreGeneController {
   public ResponseEntity<List> getGenesetHierarchy() {
     String sql =
         """
-				SELECT
-				    node_id,
-				    node_name,
-				    parent_id
-				FROM geneset_hierarchy_node
-				ORDER BY node_id ASC
-				""";
+        SELECT
+            node_id,
+            node_name,
+            parent_id
+        FROM geneset_hierarchy_node
+        ORDER BY node_id ASC
+        """;
     try {
       List nodes =
           jdbcClient

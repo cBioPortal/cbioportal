@@ -136,7 +136,7 @@ public class ColumnStoreTreatmentController {
     }
     String sql =
         """
-        SELECT count() > 0
+        SELECT COUNT(*) > 0
         FROM clinical_event_data_derived
         WHERE cancer_study_identifier IN (:studyIds)
           AND lower(event_type) = 'treatment'

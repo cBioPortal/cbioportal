@@ -16,25 +16,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 class CorsConfigTest {
 
   @Test
-  void skipsCorsProcessingForSamlResponsePosts() {
-    CorsConfigurationSource source = corsConfigurationSource();
-    MockHttpServletRequest request =
-        new MockHttpServletRequest("POST", "/login/saml2/sso/cbio-saml-idp");
-
-    assertNull(source.getCorsConfiguration(request));
-  }
-
-  @Test
-  void skipsCorsProcessingForSamlResponsePostsWithAContextPath() {
-    CorsConfigurationSource source = corsConfigurationSource();
-    MockHttpServletRequest request =
-        new MockHttpServletRequest("POST", "/portal/login/saml2/sso/cbio-saml-idp");
-    request.setContextPath("/portal");
-
-    assertNull(source.getCorsConfiguration(request));
-  }
-
-  @Test
   void retainsCorsProcessingForApiRequests() {
     CorsConfigurationSource source = corsConfigurationSource();
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/studies");

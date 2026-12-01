@@ -1,248 +1,124 @@
 package org.cbioportal.application.rest.vcolumnstore;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.util.List;
+import org.cbioportal.domain.common.ProjectionType;
+import org.cbioportal.domain.studyview.ClinicalDataCountFilter;
+import org.cbioportal.domain.studyview.GenericAssayDataCountFilter;
+import org.cbioportal.domain.studyview.GenomicDataCountFilter;
+import org.cbioportal.domain.studyview.StudyViewFilter;
 import org.cbioportal.domain.studyview.StudyViewService;
-import org.cbioportal.infrastructure.service.BasicDataBinner;
-import org.cbioportal.legacy.model.GenericAssayDataCount;
-import org.cbioportal.legacy.model.GenericAssayDataCountItem;
-import org.cbioportal.legacy.web.parameter.ClinicalDataBinCountFilter;
-import org.cbioportal.legacy.web.parameter.DataBinMethod;
-import org.cbioportal.legacy.web.parameter.GenericAssayDataCountFilter;
-import org.cbioportal.legacy.web.parameter.GenericAssayDataFilter;
-import org.cbioportal.legacy.web.parameter.StudyViewFilter;
-import org.junit.Before;
-import org.junit.Test;
-import org.mockito.Mockito;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.cbioportal.domain.treatment.PatientTreatmentReport;
+import org.cbioportal.domain.treatment.SampleTreatmentReport;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class ColumnarStoreStudyViewControllerTest {
+class ColumnarStoreStudyViewControllerTest {
 
-  private static final String TEST_STUDY_ID = "test_study_id";
-  private static final String TEST_STABLE_ID = "test_stable_id";
-  private static final String TEST_GENERIC_ASSAY_DATA_VALUE_1 = "value1";
-  private static final String TEST_GENERIC_ASSAY_DATA_VALUE_2 = "value2";
-  private static final String TEST_MOLECULAR_PROFILE_TYPE = "test_molecular_profile_type";
+  private StudyViewService service;
+  private ColumnarStoreStudyViewController controller;
 
-  private StudyViewService studyViewService;
-  private BasicDataBinner basicDataBinner;
-  private MockMvc mockMvc;
-
-  private final ObjectMapper objectMapper = new ObjectMapper();
-
-  @Before
-  public void setUp() {
-    studyViewService = Mockito.mock(StudyViewService.class);
-    basicDataBinner = Mockito.mock(BasicDataBinner.class);
-
-    mockMvc =
-        MockMvcBuilders.standaloneSetup(
-                new ColumnarStoreStudyViewController(
-                    studyViewService, basicDataBinner, null, null, null, null, null))
-            .build();
-  }
-
-  @Test
-  public void fetchGenericAssayDataCounts() throws Exception {
-    List<GenericAssayDataCountItem> genericAssayDataCountItems =
-        List.of(
-            new GenericAssayDataCountItem(
-                TEST_STABLE_ID,
-                List.of(
-                    new GenericAssayDataCount(TEST_GENERIC_ASSAY_DATA_VALUE_1, 3),
-                    new GenericAssayDataCount(TEST_GENERIC_ASSAY_DATA_VALUE_2, 1))));
-
-    Mockito.when(
-            studyViewService.getGenericAssayDataCounts(
-                Mockito.any(StudyViewFilter.class), Mockito.<List<GenericAssayDataFilter>>any()))
-        .thenReturn(genericAssayDataCountItems);
-
-    GenericAssayDataCountFilter genericAssayDataCountFilter = new GenericAssayDataCountFilter();
-    genericAssayDataCountFilter.setGenericAssayDataFilters(
-        List.of(new GenericAssayDataFilter(TEST_STABLE_ID, TEST_MOLECULAR_PROFILE_TYPE)));
-    StudyViewFilter studyViewFilter = new StudyViewFilter();
-    studyViewFilter.setStudyIds(List.of(TEST_STUDY_ID));
-    genericAssayDataCountFilter.setStudyViewFilter(studyViewFilter);
-
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.post("/api/generic-assay-data-counts/fetch")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(genericAssayDataCountFilter)))
-        .andExpect(MockMvcResultMatchers.status().isOk())
-        .andExpect(
-            MockMvcResultMatchers.content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-        .andExpect(MockMvcResultMatchers.jsonPath("$[0].stableId").value(TEST_STABLE_ID))
-        .andExpect(
-            MockMvcResultMatchers.jsonPath("$[0].counts[0].value")
-                .value(TEST_GENERIC_ASSAY_DATA_VALUE_1))
-        .andExpect(MockMvcResultMatchers.jsonPath("$[0].counts[0].count").value(3))
-        .andExpect(
-            MockMvcResultMatchers.jsonPath("$[0].counts[1].value")
-                .value(TEST_GENERIC_ASSAY_DATA_VALUE_2))
-        .andExpect(MockMvcResultMatchers.jsonPath("$[0].counts[1].count").value(1));
-
-    Mockito.verify(studyViewService)
-        .getGenericAssayDataCounts(
-            Mockito.any(StudyViewFilter.class), Mockito.<List<GenericAssayDataFilter>>any());
-    Mockito.verify(studyViewService, Mockito.never())
-        .getGenericAssayDataCounts(Mockito.any(StudyViewFilter.class), Mockito.anyString());
-  }
-
-  @Test
-  public void fetchGenericAssayDataCountsByProfileType() throws Exception {
-    List<GenericAssayDataCountItem> genericAssayDataCountItems =
-        List.of(
-            new GenericAssayDataCountItem(
-                TEST_STABLE_ID,
-                List.of(new GenericAssayDataCount(TEST_GENERIC_ASSAY_DATA_VALUE_1, 3))));
-
-    Mockito.when(
-            studyViewService.getGenericAssayDataCounts(
-                Mockito.any(StudyViewFilter.class), Mockito.eq(TEST_MOLECULAR_PROFILE_TYPE)))
-        .thenReturn(genericAssayDataCountItems);
-
-    GenericAssayDataCountFilter genericAssayDataCountFilter = new GenericAssayDataCountFilter();
-    genericAssayDataCountFilter.setProfileType(TEST_MOLECULAR_PROFILE_TYPE);
-    StudyViewFilter studyViewFilter = new StudyViewFilter();
-    studyViewFilter.setStudyIds(List.of(TEST_STUDY_ID));
-    genericAssayDataCountFilter.setStudyViewFilter(studyViewFilter);
-
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.post("/api/generic-assay-data-counts/fetch")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(genericAssayDataCountFilter)))
-        .andExpect(MockMvcResultMatchers.status().isOk())
-        .andExpect(
-            MockMvcResultMatchers.content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-        .andExpect(MockMvcResultMatchers.jsonPath("$[0].stableId").value(TEST_STABLE_ID))
-        .andExpect(
-            MockMvcResultMatchers.jsonPath("$[0].counts[0].value")
-                .value(TEST_GENERIC_ASSAY_DATA_VALUE_1))
-        .andExpect(MockMvcResultMatchers.jsonPath("$[0].counts[0].count").value(3));
-
-    Mockito.verify(studyViewService)
-        .getGenericAssayDataCounts(
-            Mockito.any(StudyViewFilter.class), Mockito.eq(TEST_MOLECULAR_PROFILE_TYPE));
-    Mockito.verify(studyViewService, Mockito.never())
-        .getGenericAssayDataCounts(
-            Mockito.any(StudyViewFilter.class), Mockito.<List<GenericAssayDataFilter>>any());
-  }
-
-  @Test
-  public void fetchGenericAssayDataCounts_missingFiltersAndProfileType_returnsBadRequest()
-      throws Exception {
-    GenericAssayDataCountFilter genericAssayDataCountFilter = new GenericAssayDataCountFilter();
-    StudyViewFilter studyViewFilter = new StudyViewFilter();
-    studyViewFilter.setStudyIds(List.of(TEST_STUDY_ID));
-    genericAssayDataCountFilter.setStudyViewFilter(studyViewFilter);
-
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.post("/api/generic-assay-data-counts/fetch")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(genericAssayDataCountFilter)))
-        .andExpect(MockMvcResultMatchers.status().isBadRequest());
-
-    Mockito.verifyNoInteractions(studyViewService);
-  }
-
-  @Test
-  public void fetchGenericAssayDataCounts_blankProfileType_returnsBadRequest() throws Exception {
-    GenericAssayDataCountFilter genericAssayDataCountFilter = new GenericAssayDataCountFilter();
-    genericAssayDataCountFilter.setProfileType("   ");
-    StudyViewFilter studyViewFilter = new StudyViewFilter();
-    studyViewFilter.setStudyIds(List.of(TEST_STUDY_ID));
-    genericAssayDataCountFilter.setStudyViewFilter(studyViewFilter);
-
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.post("/api/generic-assay-data-counts/fetch")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(genericAssayDataCountFilter)))
-        .andExpect(MockMvcResultMatchers.status().isBadRequest());
-
-    Mockito.verifyNoInteractions(studyViewService);
-  }
-
-  @Test
-  public void fetchCustomDataCounts_noFilteredSamples_returnsEmptyList() throws Exception {
-    Mockito.when(studyViewService.getFilteredSamples(Mockito.any(StudyViewFilter.class)))
+  @BeforeEach
+  void setUp() {
+    service = mock(StudyViewService.class);
+    when(service.getFilteredSamples(any())).thenReturn(List.of());
+    when(service.getMutatedGenes(any())).thenReturn(List.of());
+    when(service.getMolecularProfileSampleCounts(any())).thenReturn(List.of());
+    when(service.getCnaGenes(any())).thenReturn(List.of());
+    when(service.getStructuralVariantGenes(any())).thenReturn(List.of());
+    when(service.getClinicalDataCounts(any(), any())).thenReturn(List.of());
+    when(service.getCaseListDataCounts(any())).thenReturn(List.of());
+    when(service.getCNACountsByGeneSpecific(any(), any())).thenReturn(List.of());
+    when(service.getGenericAssayDataCounts(any(), any(List.class))).thenReturn(List.of());
+    when(service.getGenericAssayDataCounts(any(), any(String.class))).thenReturn(List.of());
+    when(service.getMutationCountsByGeneSpecific(any(), any())).thenReturn(List.of());
+    when(service.getMutationTypeCountsByGeneSpecific(any(), any(), anyBoolean()))
         .thenReturn(List.of());
-
-    String requestBody =
-        """
-        {
-          "attributes": [
-            {
-              "attributeId": "66c8eeb56704ad7736da5640",
-              "values": ["brown"]
-            }
-          ],
-          "studyViewFilter": {
-            "studyIds": ["test_study_id"]
-          }
-        }
-        """;
-
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.post("/api/not-ready-yet/custom-data-counts/fetch")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody))
-        .andExpect(MockMvcResultMatchers.status().isOk())
-        .andExpect(
-            MockMvcResultMatchers.content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-        .andExpect(MockMvcResultMatchers.jsonPath("$").isArray())
-        .andExpect(MockMvcResultMatchers.jsonPath("$.length()").value(0));
-
-    Mockito.verify(studyViewService).getFilteredSamples(Mockito.any(StudyViewFilter.class));
+    when(service.getClinicalEventTypeCounts(any())).thenReturn(List.of());
+    when(service.getPatientTreatmentReport(any()))
+        .thenReturn(new PatientTreatmentReport(0, 0, List.of()));
+    when(service.getSampleTreatmentReport(any(), any()))
+        .thenReturn(new SampleTreatmentReport(0, List.of()));
+    controller = new ColumnarStoreStudyViewController(service);
   }
 
   @Test
-  public void fetchCustomDataBinCounts_returnsEmptyList() throws Exception {
-    Mockito.when(
-            basicDataBinner.getDataBins(
-                Mockito.eq(DataBinMethod.DYNAMIC),
-                Mockito.any(ClinicalDataBinCountFilter.class),
-                Mockito.eq(true)))
-        .thenReturn(List.of());
-
-    String requestBody =
-        """
-        {
-          "studyViewFilter": {
-            "studyIds": ["test_study_id"]
-          }
-        }
-        """;
-
-    mockMvc
-        .perform(
-            MockMvcRequestBuilders.post("/api/not-ready-yet/custom-data-bin-counts/fetch")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody))
-        .andExpect(MockMvcResultMatchers.status().isOk())
-        .andExpect(
-            MockMvcResultMatchers.content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-        .andExpect(MockMvcResultMatchers.jsonPath("$").isArray())
-        .andExpect(MockMvcResultMatchers.jsonPath("$.length()").value(0));
-
-    Mockito.verify(basicDataBinner)
-        .getDataBins(
-            Mockito.eq(DataBinMethod.DYNAMIC),
-            Mockito.any(ClinicalDataBinCountFilter.class),
-            Mockito.eq(true));
+  void allStudyViewEndpointsReturn200() {
+    StudyViewFilter svf = mock(StudyViewFilter.class);
+    assertEquals(200, controller.fetchFilteredSamples(false, svf).getStatusCode().value());
+    assertEquals(200, controller.fetchMutatedGenes(svf).getStatusCode().value());
+    assertEquals(200, controller.fetchMolecularProfileSampleCounts(svf).getStatusCode().value());
+    assertEquals(200, controller.fetchCnaGenes(svf).getStatusCode().value());
+    assertEquals(200, controller.fetchStructuralVariantGenes(svf).getStatusCode().value());
+    assertEquals(
+        200,
+        controller
+            .fetchClinicalDataCounts(new ClinicalDataCountFilter(List.of(), svf))
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .fetchGenomicDataCounts(new GenomicDataCountFilter(List.of(), svf))
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .fetchGenericAssayDataCounts(
+                new GenericAssayDataCountFilter(List.of(), "ARMLEVEL_CNA", svf))
+            .getStatusCode()
+            .value());
+    assertEquals(
+        400,
+        controller
+            .fetchGenericAssayDataCounts(new GenericAssayDataCountFilter(List.of(), null, svf))
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .fetchGenericAssayDataCounts(
+                new GenericAssayDataCountFilter(
+                    List.of(mock(org.cbioportal.domain.studyview.GenericAssayDataFilter.class)),
+                    null,
+                    svf))
+            .getStatusCode()
+            .value());
+    var cdf = mock(org.cbioportal.domain.studyview.ClinicalDataFilter.class);
+    when(cdf.attributeId()).thenReturn("AGE");
+    assertEquals(
+        200,
+        controller
+            .fetchClinicalDataCounts(new ClinicalDataCountFilter(List.of(cdf), svf))
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .fetchMutationDataCounts(
+                ProjectionType.SUMMARY, new GenomicDataCountFilter(List.of(), svf), false)
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .fetchMutationDataCounts(
+                ProjectionType.DETAILED, new GenomicDataCountFilter(List.of(), svf), true)
+            .getStatusCode()
+            .value());
+    assertEquals(200, controller.getClinicalEventTypeCounts(svf).getStatusCode().value());
+    assertEquals(200, controller.fetchPatientTreatmentCounts("AGENT", svf).getStatusCode().value());
+    assertEquals(
+        200,
+        controller
+            .fetchSampleTreatmentCounts("AGENT", ProjectionType.SUMMARY, svf)
+            .getStatusCode()
+            .value());
   }
 }

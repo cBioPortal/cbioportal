@@ -287,12 +287,12 @@ public class ColumnStorePortalMetadataController {
             ada.driver_filter_annotation,
             ada.driver_tiers_filter,
             ada.driver_tiers_filter_annotation,
-            count() AS count
+            COUNT(*) AS count
         FROM alteration_driver_annotation ada
         INNER JOIN genetic_profile gp ON ada.genetic_profile_id = gp.genetic_profile_id
         INNER JOIN cancer_study cs ON gp.cancer_study_id = cs.cancer_study_id
         WHERE cs.cancer_study_identifier IN (:studyIds)
-        GROUP BY study_id, molecular_profile_id, ada.driver_filter, ada.driver_filter_annotation,
+        GROUP BY cs.cancer_study_identifier, gp.stable_id, ada.driver_filter, ada.driver_filter_annotation,
                  ada.driver_tiers_filter, ada.driver_tiers_filter_annotation
         """;
     List<Map<String, Object>> list =
@@ -332,7 +332,7 @@ public class ColumnStorePortalMetadataController {
         """
         SELECT
             attribute_name AS clinical_attribute_id,
-            count() AS count
+            COUNT(*) AS count
         FROM clinical_data_derived
         WHERE cancer_study_identifier IN (:studyIds)
           AND attribute_value IS NOT NULL

@@ -84,6 +84,20 @@ class ColumnStoreMolecularProfileAndMutationControllerTest {
         .update();
     jdbcClient.sql("INSERT INTO genetic_alteration VALUES (10, 200, 3417, '2')").update();
 
+    jdbcClient.sql("CREATE TABLE sample_profile (sample_id INT, genetic_profile_id INT)").update();
+    jdbcClient.sql("INSERT INTO sample_profile VALUES (200, 10)").update();
+
+    jdbcClient
+        .sql("CREATE TABLE mutation_event (mutation_event_id INT, keyword VARCHAR(128))")
+        .update();
+    jdbcClient.sql("INSERT INTO mutation_event VALUES (1, 'IDH1 R132 missense')").update();
+
+    jdbcClient
+        .sql(
+            "CREATE TABLE mutation (mutation_event_id INT, genetic_profile_id INT, sample_id INT, entrez_gene_id INT)")
+        .update();
+    jdbcClient.sql("INSERT INTO mutation VALUES (1, 10, 200, 3417)").update();
+
     MutationUseCases mutationUseCases = mock(MutationUseCases.class, RETURNS_DEEP_STUBS);
     when(mutationUseCases.fetchMetaMutationsUseCase().execute(any()))
         .thenReturn(new MutationMeta(10L, 5L));
@@ -226,5 +240,21 @@ class ColumnStoreMolecularProfileAndMutationControllerTest {
     assertEquals("P01_Pri", fetchedMolData.getBody().get(0).get("sampleId"));
     assertEquals(3417, fetchedMolData.getBody().get(0).get("entrezGeneId"));
     assertEquals("2", fetchedMolData.getBody().get(0).get("value"));
+
+    assertTrue(controller.fetchVariantCounts("lgg_ucsf_2014_mutations", null).getBody().isEmpty());
+    assertTrue(
+        controller.fetchVariantCounts("lgg_ucsf_2014_mutations", List.of()).getBody().isEmpty());
+    var vc =
+        controller
+            .fetchVariantCounts(
+                "lgg_ucsf_2014_mutations",
+                List.of(
+                    new ColumnStoreMolecularProfileAndMutationController.VariantCountIdentifier(
+                        3417, "IDH1 R132 missense")))
+            .getBody();
+    assertEquals(1, vc.size());
+    assertEquals(1L, vc.get(0).numberOfSamples());
+    assertEquals(1L, vc.get(0).numberOfSamplesWithMutationInGene());
+    assertEquals(1L, vc.get(0).numberOfSamplesWithKeyword());
   }
 }

@@ -39,6 +39,12 @@ class ColumnStoreRemainingLegacyControllerTest {
         .update();
     jdbcClient.sql("INSERT INTO patient VALUES (100, 1, 'P01')").update();
 
+    jdbcClient
+        .sql(
+            "CREATE TABLE mutsig (cancer_study_id INT, entrez_gene_id INT, rank INT, num_mutated_cases INT, p_value DOUBLE, q_value DOUBLE)")
+        .update();
+    jdbcClient.sql("INSERT INTO mutsig VALUES (1, 3417, 1, 20, 0.001, 0.01)").update();
+
     ClinicalDataRepository clinicalDataRepository = mock(ClinicalDataRepository.class);
     when(clinicalDataRepository.fetchClinicalDataSummary(any(), any(), any(), any()))
         .thenReturn(
@@ -97,10 +103,48 @@ class ColumnStoreRemainingLegacyControllerTest {
             .getBody()
             .size());
     assertEquals(
+        200,
+        controller
+            .getPatientClinicalData("lgg_ucsf_2014", "P01", ProjectionType.DETAILED)
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .getPatientClinicalData("lgg_ucsf_2014", "P01", ProjectionType.ID)
+            .getStatusCode()
+            .value());
+    assertEquals(
         1,
         controller
             .getSampleClinicalData("lgg_ucsf_2014", "P01_Pri", ProjectionType.SUMMARY)
             .getBody()
             .size());
+    assertEquals(
+        200,
+        controller
+            .getSampleClinicalData("lgg_ucsf_2014", "P01_Pri", ProjectionType.DETAILED)
+            .getStatusCode()
+            .value());
+    assertEquals(
+        200,
+        controller
+            .getSampleClinicalData("lgg_ucsf_2014", "P01_Pri", ProjectionType.ID)
+            .getStatusCode()
+            .value());
+    assertEquals(
+        1,
+        controller
+            .getPatientClinicalEvents(
+                "lgg_ucsf_2014", "P01", ProjectionType.SUMMARY, 100, 0, null, "ASC")
+            .getBody()
+            .size());
+    var smg =
+        controller
+            .getSignificantlyMutatedGenes(
+                "lgg_ucsf_2014", ProjectionType.SUMMARY, 100, 0, null, "ASC")
+            .getBody();
+    assertEquals(1, smg.size());
+    assertEquals(3417, smg.get(0).get("entrezGeneId"));
   }
 }

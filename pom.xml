@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.0</version>
+    <version>4.1.3</version>
   </parent>
 
   <groupId>io.github.cbioportal</groupId>
@@ -84,7 +84,7 @@
     <apache-commons-collections.version>4.4</apache-commons-collections.version>
     <io-jsonwebtoken.version>0.11.2</io-jsonwebtoken.version>
     <mongodb_bson.version>4.11.0</mongodb_bson.version>
-    <google_guava.version>32.1.3-jre</google_guava.version>
+    <google_guava.version>33.7.2-jre</google_guava.version>
     <commons_codec.version>1.16.0</commons_codec.version>
     <commons_validator.version>1.10.0</commons_validator.version>
     <simple_java_bitly.version>1.1</simple_java_bitly.version>
@@ -98,17 +98,7 @@
     <!-- 1.85 clears CVE-2026-8763 (critical) and CVE-2026-13506 (high) -->
     <bouncy_castle.version>1.85</bouncy_castle.version>
     <mapstruct.version>1.6.3</mapstruct.version>
-    <!-- CVE fixes ahead of the Spring Boot BOM: Boot 4.1.0 manages Tomcat 11.0.22, which is
-         flagged for CVE-2026-65182 (important), CVE-2026-65905 and CVE-2026-68525, all fixed
-         in 11.0.25. Stay on the 11.0.x line Boot 4 is built against. -->
-    <tomcat.version>11.0.27</tomcat.version>
     <netty.version>4.2.21.Final</netty.version>
-    <!-- jackson-bom.version (the old override point) is now Boot's own property for the
-         *new* tools.jackson:jackson-bom coordinate (Jackson 3); pinning it to a Jackson-2
-         version here breaks BOM resolution outright. Boot 4 exposes the legacy Jackson 2
-         line as a separate jackson-2-bom.version property instead (default 2.21.4), which
-         still needs an override for CVE-2026-59889 / GHSA-mhm7-754m-9p8w. -->
-    <jackson-2-bom.version>2.21.6</jackson-2-bom.version>
     <velocity.version>2.4</velocity.version>
     <!-- Override the Spring Boot BOM (httpcore5 5.3.x): httpcore5 < 5.4.3 is flagged
          by GHSA-hf6x-8p5f-cgmf / GHSA-v3jc-474w-2wm6; 5.6.x is the httpclient5 line

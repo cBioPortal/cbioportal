@@ -1,4 +1,4 @@
-> ⚠️ **Outdated Documentation:** The v7 release of cBioPortal is designed to run with Docker Compose. If you need to set up a cBioPortal deployment outside of Docker, please contact the cBioPortal development team for guidance.
+> ⚠️ **Outdated Documentation:** This page describes cBioPortal v6. For v7, see [Deploy a Standalone, Isolated cBioPortal](/deployment/standalone/README.md).
 
 # Deploy Standalone Isolated Version
 

@@ -1,0 +1,580 @@
+# Deploy a Standalone, Isolated cBioPortal
+
+Some cBioPortal instances have to run without any connection to outside services, for example
+because they hold sensitive data. This guide sets up cBioPortal v7 with Docker Compose so that none
+of its containers can reach the Internet. Users log in through [Dex](https://dexidp.io/), which runs
+next to the portal and keeps its own list of users and passwords. The annotation services that the
+portal normally calls on the Internet, OncoKB and Genome Nexus, run next to it as well.
+
+This guide replaces the [v6 version](/legacy/deployment/standalone/README.md). It builds on
+[Deploy with Docker](/deployment/docker/README.md), which is worth reading first. Like that guide,
+it uses the `cbioportal/cbioportal` image, which contains both the web application and the data
+import tools.
+
+## Overview
+
+All containers are on a Docker network created with `internal: true`, which has no route to the
+outside world and no DNS for outside names. Only `nginx` is also on an ordinary network, so that it
+can publish port 8080. The portal is served over plain HTTP, at `http://localhost:8080/` on the
+host.
+
+| Service | Image | Purpose |
+|---|---|---|
+| `nginx` | `nginx` | Serves the portal, Dex's login pages and the Genome Nexus API at port 8080 of the host |
+| `cbioportal` | `cbioportal/cbioportal` | The web application and the import tools (`metaImport.py` etc.). Each time it starts, it sets up the database if it is empty and applies any pending migrations |
+| `cbioportal-database` | `clickhouse/clickhouse-server` | ClickHouse |
+| `cbioportal-session`, `cbioportal-session-database` | `cbioportal/session-service`, `mongo` | Stores sessions, virtual studies and other user settings |
+| `dex` | `dexidp/dex` | Logs users in, with the users and passwords listed in `dex.yaml` |
+| `oncokb`, `oncokb-transcript` and their databases | `mskcc/oncokb`, `oncokb/oncokb-transcript`, `mysql` | A local OncoKB, which the portal uses instead of the public one |
+| `genome-nexus-grch37` | `genomenexus/gn-spring-boot` | Genome Nexus for GRCh37, which annotates mutations |
+| `genome-nexus-grch37-mongo` | `mongo` | Genome Nexus's database |
+| `genome-nexus-grch37-vep`, `genome-nexus-grch37-vep-mysql` | `genomenexus/gn-vep`, `mysql` | The Variant Effect Predictor (VEP), which Genome Nexus uses, and its Ensembl database |
+| `genome-nexus-vues` | `nginx` | Serves Genome Nexus's list of variants that it annotates differently from the VEP (`VUEs.json`) |
+
+## 1. Download files
+
+Create a directory for the deployment, and run all the commands in this guide inside it.
+
+**`VUEs.json`**, the list of variants that Genome Nexus annotates differently from the VEP. Genome
+Nexus reads it when it starts, and does not start without it:
+
+```shell
+curl -fsSLO https://raw.githubusercontent.com/knowledgesystems/reVUE-data/refs/heads/main/generated/VUEs.json
+```
+
+**The OncoKB data:** OncoKB needs a license, and its data is not public. Ask the OncoKB team
+(contact@oncokb.org) for the database dumps for `oncokb` and `oncokb-transcript` and for the image
+versions that match them, and save the dumps as `oncokb.sql.gz` and `oncokb_transcript.sql.gz`.
+This guide was tested with version 7.3 of the data, `mskcc/oncokb:6.6.5-no-frontend` and
+`oncokb/oncokb-transcript:0.9.4`.
+
+If you are not using OncoKB, delete the `oncokb`, `oncokb-database`, `oncokb-transcript` and
+`oncokb-transcript-database` services and their volumes from `docker-compose.yml` in the next step,
+and add `show.oncokb=false` to `application.properties`.
+
+## 2. Create the configuration files
+
+`docker-compose.yml`:
+
+```yaml
+services:
+  # The only service reachable from outside, at port 8080 of this host
+  nginx:
+    image: nginx:1.30-alpine
+    restart: unless-stopped
+    ports: [ "8080:80" ]
+    networks: [ internal, external ]
+    volumes:
+    - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # nginx looks up these services' addresses only when it starts, so restart it when they're recreated
+    depends_on:
+      cbioportal: { condition: service_healthy, restart: true }
+      dex: { condition: service_started, restart: true }
+  cbioportal:
+    image: cbioportal/cbioportal:7.2.8
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      # Used by the commands below, and by metaImport.py to rebuild the derived tables after each import
+      CLICKHOUSE_HOST: cbioportal-database
+      CLICKHOUSE_NATIVE_PORT: 9000
+      CLICKHOUSE_DB: cbioportal
+      CLICKHOUSE_USER: cbio_user
+      CLICKHOUSE_PASSWORD: cbio_password
+    volumes:
+    # The import tools read this file too, since it is at $PORTAL_HOME/application.properties
+    - ./application.properties:/cbioportal/application.properties:ro
+    - ./study:/study:ro
+    # Loads the schema and seed data into an empty database, applies any pending migrations, then starts the portal
+    command:
+    - sh
+    - -c
+    - |
+      set -e
+      ch() { clickhouse client --host "$$CLICKHOUSE_HOST" --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" --database "$$CLICKHOUSE_DB" "$$@"; }
+      if [ "$$(ch --query 'EXISTS TABLE info')" = 0 ]; then
+        echo "Loading the schema and seed data"
+        ch < /cbioportal/db-scripts/clickhouse/init/schema.sql
+        gunzip -c /cbioportal/db-scripts/clickhouse/init/seed-*.sql.gz | ch
+      fi
+      python3 /cbioportal/db-scripts/clickhouse/migrate/migrate_db.py --populate-derived-tables
+      exec java -XX:+UseShenandoahGC -cp '/cbioportal-webapp:/cbioportal-webapp/lib/*' org.cbioportal.PortalApplication \
+        --spring.config.additional-location=file:/cbioportal/application.properties
+    healthcheck:
+      test: curl -f http://localhost:8080/api/health
+      interval: 10s
+      start_period: 5m
+    depends_on:
+      cbioportal-database: { condition: service_healthy }
+      cbioportal-session: { condition: service_healthy }
+  cbioportal-database:
+    image: clickhouse/clickhouse-server:24.10
+    restart: unless-stopped
+    networks: [ internal ]
+    # Only reachable from inside this project, so the password need not be secret
+    environment:
+      CLICKHOUSE_DB: cbioportal
+      CLICKHOUSE_USER: cbio_user
+      CLICKHOUSE_PASSWORD: cbio_password
+    volumes:
+    - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      # Uses the container's IP, which ClickHouse only listens on once it has created the database
+      test: wget -qO- "http://$$(hostname):8123/ping"
+      interval: 10s
+      start_period: 5m
+  cbioportal-session:
+    image: cbioportal/session-service:0.6.4
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://cbioportal-session-database:27017/session_service
+    healthcheck:
+      test: curl -f http://localhost:8080/info
+      interval: 10s
+      start_period: 5m
+    depends_on:
+      cbioportal-session-database: { condition: service_started }
+  cbioportal-session-database:
+    image: mongo:4.2
+    restart: unless-stopped
+    networks: [ internal ]
+    volumes:
+    - session-data:/data/db
+  dex:
+    image: dexidp/dex:v2.46.1
+    restart: unless-stopped
+    networks: [ internal ]
+    command: [ dex, serve, /etc/dex/dex.yaml ]
+    volumes:
+    - ./dex.yaml:/etc/dex/dex.yaml:ro
+  # Genome Nexus for GRCh37. Its two databases start out empty; see step 4 of the guide.
+  genome-nexus-grch37:
+    image: genomenexus/gn-spring-boot:2.2.2
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      SERVER_PORT: 8888
+      MONGODB_URI: mongodb://genome-nexus-grch37-mongo:27017/annotator
+      VEP_URL: http://genome-nexus-grch37-vep:8080/vep/human/hgvs/VARIANT
+      VEP_STATIC: "true"
+      REVUE_URL: http://genome-nexus-vues/VUEs.json
+    depends_on:
+      genome-nexus-grch37-mongo: { condition: service_started }
+      genome-nexus-grch37-vep: { condition: service_started }
+      genome-nexus-vues: { condition: service_started }
+  genome-nexus-grch37-mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    networks: [ internal ]
+    # Without a small cache, MongoDB ran out of memory on macOS (Docker Desktop)
+    command: [ mongod, --wiredTigerCacheSizeGB, "0.5" ]
+    volumes:
+    - genome-nexus-grch37-mongo-data:/data/db
+  # The Variant Effect Predictor, using the Ensembl core database in genome-nexus-grch37-vep-mysql
+  genome-nexus-grch37-vep:
+    image: genomenexus/gn-vep:111-3.1.1-rc1
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      MODE: database
+      MYSQL_HOST: genome-nexus-grch37-vep-mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: vep
+    depends_on:
+      genome-nexus-grch37-vep-mysql: { condition: service_started }
+  genome-nexus-grch37-vep-mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    networks: [ internal ]
+    # The VEP cannot log in with MySQL 8's default authentication over an unencrypted connection
+    command: [ --max-allowed-packet=1G, --default-authentication-plugin=mysql_native_password ]
+    environment:
+      MYSQL_ROOT_PASSWORD: vep
+      MYSQL_DATABASE: homo_sapiens_core_111_37
+    volumes:
+    - genome-nexus-grch37-vep-data:/var/lib/mysql
+  # Serves the list of variants that Genome Nexus annotates differently from VEP (reVUE)
+  genome-nexus-vues:
+    image: nginx:1.30-alpine
+    restart: unless-stopped
+    networks: [ internal ]
+    volumes:
+    - ./VUEs.json:/usr/share/nginx/html/VUEs.json:ro
+  # The oncokb_transcript.token below is the one from OncoKB's example deployment
+  # (https://github.com/oncokb/oncokb/blob/master/docker-compose.yml)
+  oncokb:
+    image: mskcc/oncokb:6.6.5-no-frontend
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      # Without an explicit -Xmx, OncoKB was killed for running out of memory on macOS (Docker Desktop)
+      JAVA_OPTS: >-
+        -Xmx1g
+        -Djdbc.driverClassName=com.mysql.jdbc.Driver
+        -Djdbc.url=jdbc:mysql://oncokb-database:3306/oncokb?useUnicode=yes&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+        -Djdbc.username=oncokb
+        -Djdbc.password=oncokb
+        -Doncokb_transcript.url=http://oncokb-transcript:9090
+        -Doncokb_transcript.token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYXV0aCI6IlJPTEVfQURNSU4iLCJpYXQiOjE1MTYyMzkwMjJ9.XHIcA76cAnkgEIeJhyK9hyOrTsQhP3B5aUkVa4fkO6s
+        -Dgenome_nexus.grch37.url=http://genome-nexus-grch37:8888
+    healthcheck:
+      test: curl -f http://localhost:8080/api/v1/info
+      interval: 10s
+      start_period: 10m
+    depends_on:
+      oncokb-database: { condition: service_healthy }
+      oncokb-transcript: { condition: service_healthy }
+  oncokb-database:
+    image: mysql:8.0
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      MYSQL_DATABASE: oncokb
+      MYSQL_USER: oncokb
+      MYSQL_PASSWORD: oncokb
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+    - oncokb-data:/var/lib/mysql
+    - ./oncokb.sql.gz:/docker-entrypoint-initdb.d/oncokb.sql.gz:ro
+    healthcheck:
+      # TCP stays off until the data has been loaded
+      test: mysqladmin ping --host=127.0.0.1
+      interval: 10s
+      start_period: 30m
+  oncokb-transcript:
+    image: oncokb/oncokb-transcript:0.9.4
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,no-liquibase
+      APPLICATION_REDIS_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:mysql://oncokb-transcript-database:3306/oncokb_transcript?useUnicode=yes&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: oncokb
+      SPRING_DATASOURCE_PASSWORD: oncokb
+    healthcheck:
+      # Without a token the answer is 401, which still shows that it is up
+      test: curl http://localhost:9090/api/account
+      interval: 10s
+      start_period: 10m
+    depends_on:
+      oncokb-transcript-database: { condition: service_healthy }
+  oncokb-transcript-database:
+    image: mysql:8.0
+    restart: unless-stopped
+    networks: [ internal ]
+    environment:
+      MYSQL_DATABASE: oncokb_transcript
+      MYSQL_USER: oncokb
+      MYSQL_PASSWORD: oncokb
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+    - oncokb-transcript-data:/var/lib/mysql
+    - ./oncokb_transcript.sql.gz:/docker-entrypoint-initdb.d/oncokb_transcript.sql.gz:ro
+    healthcheck:
+      test: mysqladmin ping --host=127.0.0.1
+      interval: 10s
+      start_period: 30m
+networks:
+  # Containers only on this network cannot reach anything outside of it
+  internal:
+    internal: true
+  external: {}
+volumes:
+  clickhouse-data: {}
+  session-data: {}
+  genome-nexus-grch37-mongo-data: {}
+  genome-nexus-grch37-vep-data: {}
+  oncokb-data: {}
+  oncokb-transcript-data: {}
+```
+
+The `oncokb` service is configured through `JAVA_OPTS` rather than plain environment variables,
+because it reads most of its settings only from Java system properties. The browser never talks to
+OncoKB directly: it sends its OncoKB requests to the portal, which forwards them to
+`oncokb.public_api.url`, so no OncoKB token is needed.
+
+`application.properties`:
+
+```properties
+# Only the settings that differ from the defaults built into the image; see
+# https://docs.cbioportal.org/deployment/customization/application.properties-reference/
+
+# Database (the import tools read only this file, so the driver has to be here too)
+spring.datasource.url=jdbc:ch://cbioportal-database:8123/cbioportal
+spring.datasource.username=cbio_user
+spring.datasource.password=cbio_password
+spring.datasource.driver-class-name=com.clickhouse.jdbc.ClickHouseDriver
+session.service.url=http://cbioportal-session:8080/api/sessions/cbioportal/
+
+# Log in through Dex; access to studies comes from the users and authorities tables
+authenticate=oauth2
+authorization=true
+spring.security.oauth2.client.registration.dex.client-id=cbioportal
+# Must match the secret in dex.yaml
+spring.security.oauth2.client.registration.dex.client-secret=change-me
+spring.security.oauth2.client.registration.dex.authorization-grant-type=authorization_code
+spring.security.oauth2.client.registration.dex.redirect-uri={baseUrl}/login/oauth2/code/dex
+spring.security.oauth2.client.registration.dex.scope=openid,email
+# The browser reaches Dex through nginx, and the portal reaches it directly
+spring.security.oauth2.client.provider.dex.authorization-uri=/dex/auth
+spring.security.oauth2.client.provider.dex.token-uri=http://dex:5556/dex/token
+spring.security.oauth2.client.provider.dex.jwk-set-uri=http://dex:5556/dex/keys
+spring.security.oauth2.client.provider.dex.user-name-attribute=email
+
+# Annotation services running next to the portal
+oncokb.public_api.url=http://oncokb:8080/api/v1
+genomenexus.url=/genome-nexus/grch37
+genomenexus.url.grch38=/genome-nexus/grch38
+
+# Keep browsers from contacting services outside the network
+show.civic=false
+study_download_url=
+```
+
+See the [application.properties reference](/deployment/customization/application.properties-Reference.md)
+for everything else you can set.
+
+`nginx.conf`:
+
+```nginx
+# The browser calls Genome Nexus at both /genome-nexus/... and /proxy/genome-nexus/...
+map $request_uri $genome_nexus_path {
+  ~^(/proxy)?/genome-nexus/grch3[78](?<rest>/.*)$ $rest;
+}
+
+server {
+  listen 80;
+  # Docker's DNS server, for looking up Genome Nexus when each request comes in (so nginx starts without it)
+  resolver 127.0.0.11 valid=10s;
+
+  location / {
+    proxy_pass http://cbioportal:8080;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Some queries are slow, and some requests are large
+    proxy_read_timeout 20m;
+    client_max_body_size 0;
+  }
+
+  # Dex's login pages
+  location /dex/ {
+    proxy_pass http://dex:5556;
+    proxy_set_header Host $http_host;
+  }
+
+  location ~ ^(/proxy)?/genome-nexus/grch37/ {
+    proxy_pass http://genome-nexus-grch37:8888$genome_nexus_path;
+  }
+
+  # GRCh38 is not set up; see step 7 of the guide
+  location ~ ^(/proxy)?/genome-nexus/grch38/ {
+    return 503;
+  }
+}
+```
+
+The browser calls Genome Nexus directly for most of what the mutation tables and the Mutations tab
+show, at the `genomenexus.url` and `genomenexus.url.grch38` paths on the portal's own address. Some
+parts of the frontend use those paths as they are and others put `/proxy` in front of them, so
+nginx answers both. It looks up `genome-nexus-grch37` as each request comes in, so that it starts
+even while Genome Nexus is down, and it answers requests for GRCh38 with an error until you
+[add GRCh38](#7-add-genome-nexus-for-grch38-optional). OncoKB calls `genome-nexus-grch37` directly.
+
+`dex.yaml`:
+
+```yaml
+# The browser reaches Dex at /dex/ through nginx, so the hostname here is only used inside tokens
+issuer: http://dex:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+oauth2:
+  skipApprovalScreen: true
+staticClients:
+- id: cbioportal
+  name: cBioPortal
+  # NOTE: CHANGE THIS before using it in production!
+  # Must match the client-secret in application.properties
+  secret: change-me
+  redirectURIs: [ "http://localhost:8080/login/oauth2/code/dex" ]
+# Users log in with the email address and password listed here
+enablePasswordDB: true
+# Just an example; see 'Add users' below:
+staticPasswords:
+- email: jane.doe@example.org
+  hash: "$2y$10$KXphvGqg/3.cGgk3xGNpaudiLCF01D5E8fHioXBhNRD8qVj4Q2alO"
+  username: jane.doe
+  userID: jane.doe
+```
+
+The example user's password is `change-me`. Replace the user as described in
+[Add users](#5-add-users), and the client secret `change-me` with the same random string in both
+`dex.yaml` and `application.properties`.
+
+## 3. Start the portal
+
+```shell
+docker compose up -d --wait
+```
+
+`--wait` makes the command return once every service has started, and those with health checks are
+healthy. The first start loads the seed data into ClickHouse and the OncoKB data into MySQL, which
+took about a minute in our tests. If it is interrupted while doing that, run
+`docker compose down -v` to start again from empty databases. If the command fails,
+`docker compose ps` and `docker compose logs <service>` show what went wrong.
+
+Then open `http://localhost:8080/`, which sends you to Dex to log in. Until you have
+[added yourself as a user](#5-add-users) in both Dex and the portal, you will end up back on the
+portal's login page.
+
+## 4. Load Genome Nexus's data (optional)
+
+Without this step, Genome Nexus has empty databases and cannot annotate anything. With it, the
+VEP's database takes tens of GB of disk space. These commands load the data into the running
+services, replacing whatever is there:
+
+```shell
+# Without a small cache, the importer's MongoDB ran out of memory on macOS (Docker Desktop)
+docker run --rm --entrypoint bash genomenexus/gn-mongo:1.5 -c 'mongod --wiredTigerCacheSizeGB 0.5 --fork --logpath /tmp/mongod.log >&2 && bash /docker-entrypoint-initdb.d/import_mongo.sh >&2 && mongodump --db annotator --archive' |
+  docker compose exec -T genome-nexus-grch37-mongo mongorestore --archive --drop
+curl -fL https://genome-nexus-vep111-data.s3.us-east-1.amazonaws.com/homo_sapiens_core_111_37.sql |
+  docker compose exec -T genome-nexus-grch37-vep-mysql mysql -uroot -pvep homo_sapiens_core_111_37
+docker compose restart genome-nexus-grch37
+```
+
+The first command runs Genome Nexus's importer, `genomenexus/gn-mongo:1.5`, in a container outside
+the project's networks, because it downloads ClinVar from
+`genome-nexus-static-data.s3.us-east-1.amazonaws.com`. The importer loads its data into a MongoDB
+of its own, which `mongodump` then copies into `genome-nexus-grch37-mongo`; this took less than
+three minutes in our tests. The second command downloads the VEP's Ensembl database (11 GB)
+straight into MySQL, which can take hours. The restart clears Genome Nexus's caches.
+
+With its data loaded, Genome Nexus needs more memory: in our tests, it ran out of Java heap space
+while starting with a 1 GB heap, and worked with 3 GB. Java's default heap is a quarter of the
+host's memory. We tested the second command with only the first 50 MB of the Ensembl database,
+because all of it is too large for our test machine.
+
+The VEP can also add PolyPhen, SIFT and AlphaMissense predictions, with extra data files; see the
+[Genome Nexus VEP repository](https://github.com/genome-nexus/genome-nexus-vep).
+
+## 5. Add users
+
+Each user has to be added in two places: to Dex, which checks their password, and to the portal's
+database, which says which studies they can see.
+
+**In Dex**, add an entry under `staticPasswords` in `dex.yaml`, and run
+`docker compose restart dex`. The `hash` is a bcrypt hash of the user's password, which
+`mkpasswd -m bcrypt` makes.
+
+**In the portal:** with `authorization=true`, the portal only lets in users listed in its `users`
+table, and shows them only the studies granted to them in its `authorities` table (see
+[User Authorization](/deployment/authorization-and-authentication/User-Authorization.md)). Open a
+ClickHouse shell:
+
+```shell
+docker compose exec cbioportal-database sh -c 'clickhouse-client --user cbio_user --password "$CLICKHOUSE_PASSWORD" --database cbioportal'
+```
+
+and add rows like these, with the same email address as in `dex.yaml`:
+
+```sql
+INSERT INTO users (email, name, enabled) VALUES ('jane.doe@example.org', 'Jane Doe', 1);
+INSERT INTO authorities (email, authority) VALUES ('jane.doe@example.org', 'cbioportal:ALL');
+```
+
+`cbioportal:ALL` grants every study. To grant a single study, use `cbioportal:` followed by the
+study's ID, such as `cbioportal:acyc_mskcc_2013`. Changes take effect the next time the user logs
+in.
+
+## 6. Import an example study (optional)
+
+[Adenoid Cystic Carcinoma (MSK, Nat Genet 2013)](https://www.cbioportal.org/study/summary?id=acyc_mskcc_2013)
+is a small study (60 samples) with mutations and MYB-NFIB fusions that OncoKB knows, so it shows
+whether OncoKB and Genome Nexus are working. Download it from the
+[datasets page](https://www.cbioportal.org/datasets), and unpack it in the `study` directory:
+
+```shell
+curl -fLO https://datahub.assets.cbioportal.org/acyc_mskcc_2013.tar.gz
+mkdir -p study
+tar -xzf acyc_mskcc_2013.tar.gz -C study
+```
+
+Then import the study, and restart the portal:
+
+```shell
+docker compose exec cbioportal dumpPortalInfo.pl /tmp/portalinfo
+docker compose exec cbioportal metaImport.py -p /tmp/portalinfo -s /study/acyc_mskcc_2013 -o
+docker compose restart cbioportal
+```
+
+The import and the restart took about three minutes in our tests. Once you have logged in again:
+
+- The patient page of `ACYC-MSKCC_000609`
+  (`http://localhost:8080/patient?studyId=acyc_mskcc_2013&caseId=ACYC-MSKCC_000609`)
+  lists an FBXW7 R465H mutation and a MYB-NFIB fusion, and that of `ACYC-MSKCC_007097` an IDH1
+  R132H mutation. Pointing at the OncoKB icon next to each shows OncoKB's annotation.
+- If you have [loaded Genome Nexus's data](#4-load-genome-nexuss-data-optional), mutations also get
+  its annotations, such as hotspots. Without the data, query results display "Error loading
+  GenomeNexus annotations".
+
+ClickHouse limits the size of each query, and a request that names tens of thousands of samples can
+go over that limit: the portal then reports an "SQL exception", and ClickHouse's log says "Max query
+size exceeded". If that happens with larger studies, raise `max_query_size`, `max_ast_elements` and
+`max_expanded_ast_elements` for `cbio_user` in a
+[settings profile](https://clickhouse.com/docs/operations/settings/settings-profiles), for example
+in a file mounted into `/etc/clickhouse-server/users.d/`.
+
+## 7. Add Genome Nexus for GRCh38 (optional)
+
+For studies with `reference_genome: hg38`, add Genome Nexus for GRCh38 alongside the GRCh37 one:
+
+1. In `docker-compose.yml`, copy the four `genome-nexus-grch37...` services and their two volumes,
+   with `grch38` instead of `grch37` everywhere in their names. Then change the VEP's image to
+   `genomenexus/gn-vep:112-3.1.1` and its database's `MYSQL_DATABASE` to
+   `homo_sapiens_core_112_38`.
+2. Load the data with the commands of step 4, with `grch38` instead of `grch37` in the service
+   names, the `genomenexus/gn-mongo:1.5-grch38-ensembl95` image, and the database
+   `homo_sapiens_core_112_38` from
+   `https://genome-nexus-vep112-data.s3.us-east-1.amazonaws.com/homo_sapiens_core_112_38.sql.zip`
+   (2.9 GB), which has to be unzipped before it is passed to `mysql`.
+3. Add `-Dgenome_nexus.grch38.url=http://genome-nexus-grch38:8888` to the `JAVA_OPTS` of `oncokb`.
+4. In `nginx.conf`, replace `return 503;` for GRCh38 with
+   `proxy_pass http://genome-nexus-grch38:8888$genome_nexus_path;`.
+
+`genomenexus.url.grch38` in `application.properties` already points at `/genome-nexus/grch38`.
+
+## 8. Use an identity provider outside the network (optional)
+
+Instead of Dex, the portal can use your organization's own OpenID Connect or SAML provider (see
+[Authorization and Authentication](/deployment/authorization-and-authentication/User-Authorization.md)).
+The portal then has to reach the provider itself, to fetch its configuration and keys and to
+exchange login codes for tokens, which it cannot do from the internal network.
+
+One way to allow that without giving the portal Internet access is an egress proxy: another nginx
+container, on both networks, whose `stream` configuration reads the hostname that each incoming TLS
+connection asks for (`ssl_preread on`) and passes the connection on only if it is the provider's.
+A `links` entry such as `egress-proxy:login.example.org` in the `cbioportal` service makes the
+provider's hostname resolve to the proxy inside the portal's container. The TLS connection still
+runs from the portal to the provider, so the portal checks the provider's certificate as usual, and
+the proxy cannot see the traffic.
+
+## Requests from users' browsers
+
+The portal's frontend runs in the browser, which may contact outside services even though the
+servers cannot. Users' browsers need to reach `cdnjs.cloudflare.com`, which serves the Font Awesome
+icons on the portal's pages. `show.civic` and `study_download_url` in `application.properties` turn
+off two other requests. These remain:
+
+| Host | When | What happens if the browser cannot reach it |
+|---|---|---|
+| `mygene.info` | Mutations tab | Parts of the mutation diagram that depend on UniProt can be missing |
+| `www.ebi.ac.uk` | Mutations tab, once Genome Nexus has its data | The mutation diagram has no protein features (such as topology) from UniProt |
+| `g2s.genomenexus.org` | Mutations tab, once Genome Nexus has its data | "View 3D Structure" has no protein structures to show |
+| `api.digitalslidearchive.org` | Patient pages, only for patient IDs containing `TCGA` | No link to tissue images. The request includes the patient ID |
+| `igv.org`, `s3.amazonaws.com` | Patient pages and the CN Segments tab, for the genome browser | The genome browser cannot load the reference genome |
+
+Links to outside pages, such as the Web API, Tutorials, FAQ, News and About tabs in the header, only
+matter if users click them; the `skin.show_*_tab` properties hide them.

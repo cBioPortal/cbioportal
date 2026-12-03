@@ -61,7 +61,8 @@ public class ColumnStoreGenericAssayController {
   }
 
   @PreAuthorize(
-      "hasPermission(#genericAssayMetaFilter, 'GenericAssayMetaFilter', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(#genericAssayMetaFilter, 'GenericAssayMetaFilter',"
+          + " T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
   @RequestMapping(
       value = "/generic-assay-meta/fetch",
       method = RequestMethod.POST,
@@ -120,7 +121,8 @@ public class ColumnStoreGenericAssayController {
   }
 
   @PreAuthorize(
-      "hasPermission(#molecularProfileId, 'MolecularProfileId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(#molecularProfileId, 'MolecularProfileId',"
+          + " T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
   @RequestMapping(
       value = "/generic-assay-meta/{molecularProfileId}",
       method = RequestMethod.GET,

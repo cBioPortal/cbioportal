@@ -48,7 +48,8 @@ public class CancerStudyPermissionEvaluatorTest {
         .thenReturn(
             Map.of(
                 "public_study_generic_assay", profile("public_study_generic_assay", PUBLIC_STUDY),
-                "restricted_study_generic_assay", profile("restricted_study_generic_assay", PRIVATE_STUDY)));
+                "restricted_study_generic_assay",
+                    profile("restricted_study_generic_assay", PRIVATE_STUDY)));
     evaluator = new CancerStudyPermissionEvaluator("cbioportal", "false", null, cacheMapUtil);
   }
 

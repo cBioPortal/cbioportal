@@ -1007,6 +1007,30 @@ public class MutationMyBatisRepositoryTest {
     Assert.assertEquals((Integer) 61, result.getProteinPosStart());
     Assert.assertEquals((Integer) 936, result.getProteinPosEnd());
     Assert.assertEquals((Integer) 3, result.getCount());
+
+    // Gene 208 has 1 mutation in study_tcga_pub (profile 6) and 1 in acc_tcga (profile 8)
+    MutationCountByPosition unscoped =
+        mutationMyBatisRepository.getMutationCountByPosition(208, -1, -1, null);
+    Assert.assertEquals((Integer) 2, unscoped.getCount());
+
+    MutationCountByPosition tcgaPubOnly =
+        mutationMyBatisRepository.getMutationCountByPosition(
+            208, -1, -1, Collections.singletonList("study_tcga_pub"));
+    Assert.assertEquals((Integer) 1, tcgaPubOnly.getCount());
+
+    MutationCountByPosition accOnly =
+        mutationMyBatisRepository.getMutationCountByPosition(
+            208, -1, -1, Collections.singletonList("acc_tcga"));
+    Assert.assertEquals((Integer) 1, accOnly.getCount());
+
+    MutationCountByPosition bothStudies =
+        mutationMyBatisRepository.getMutationCountByPosition(
+            208, -1, -1, Arrays.asList("study_tcga_pub", "acc_tcga"));
+    Assert.assertEquals((Integer) 2, bothStudies.getCount());
+
+    MutationCountByPosition emptyStudies =
+        mutationMyBatisRepository.getMutationCountByPosition(208, -1, -1, Collections.emptyList());
+    Assert.assertTrue(emptyStudies == null || Integer.valueOf(0).equals(emptyStudies.getCount()));
   }
 
   @Test

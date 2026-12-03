@@ -100,7 +100,8 @@ public class MskEntityTranslationController {
   }
 
   @PreAuthorize(
-      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId',"
+          + " T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
   @RequestMapping(
       value = {"/api-legacy/cis/{sampleID}"},
       method = RequestMethod.GET)
@@ -109,14 +110,16 @@ public class MskEntityTranslationController {
   }
 
   @PreAuthorize(
-      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId',"
+          + " T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
   @RequestMapping(value = "/api-legacy/crdb/{sampleID}", method = RequestMethod.GET)
   public ModelAndView redirectCRDB(@PathVariable String sampleID, ModelMap model) {
     return new ModelAndView(getRedirectURL(sampleID), model);
   }
 
   @PreAuthorize(
-      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId',"
+          + " T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
   @RequestMapping(value = "/api-legacy/darwin/{sampleID}", method = RequestMethod.GET)
   public ModelAndView redirectDarwin(@PathVariable String sampleID, ModelMap model) {
     return new ModelAndView(getRedirectURL(sampleID), model);
@@ -174,7 +177,8 @@ public class MskEntityTranslationController {
   }
 
   @PreAuthorize(
-      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId', T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
+      "hasPermission(@mskEntityTranslationController.getCancerStudy(#sampleID), 'CancerStudyId',"
+          + " T(org.cbioportal.legacy.utils.security.AccessLevel).READ)")
   @RequestMapping(
       value = {
         "/api-legacy/cis/{sampleID}/exists",

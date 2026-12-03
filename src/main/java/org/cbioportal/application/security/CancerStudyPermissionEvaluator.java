@@ -369,9 +369,10 @@ public class CancerStudyPermissionEvaluator implements PermissionEvaluator {
             || genericAssayMetaFilter.getMolecularProfileIds().isEmpty()) {
           yield new HashSet<>();
         }
+        var molecularProfileMap = cacheMapUtil.getMolecularProfileMap();
         Collection<MolecularProfile> molecularProfiles =
             genericAssayMetaFilter.getMolecularProfileIds().stream()
-                .map(id -> cacheMapUtil.getMolecularProfileMap().get(id))
+                .map(molecularProfileMap::get)
                 .toList();
         if (molecularProfiles.contains(null)) {
           throw new IllegalStateException("MolecularProfile not found ");

@@ -2,14 +2,20 @@ package org.cbioportal.application.security;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import org.springframework.security.access.prepost.PostFilter;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -94,8 +100,7 @@ public class EndpointAuthorizationArchTest {
           "org.cbioportal.legacy.web.MutationCountController", // no study IDs in request/response
           "org.cbioportal.legacy.web.MskEntityTranslationController", // study-specific lookups
           "org.cbioportal.legacy.web.GenericAssayController", // @PreAuthorize removed for perf
-          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreGenericAssayController", // @PreAuthorize removed for perf
-          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreStudyController" // study data
+          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreGenericAssayController" // @PreAuthorize removed for perf
           );
 
   /**
@@ -116,7 +121,10 @@ public class EndpointAuthorizationArchTest {
           "org.cbioportal.legacy.web.SampleListController.getAllSampleLists",
           "org.cbioportal.legacy.web.ClinicalAttributeController.getAllClinicalAttributes",
           "org.cbioportal.legacy.web.MolecularProfileController.getAllMolecularProfiles",
-          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreSampleController.getSamplesByKeyword");
+          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreSampleController.getSamplesByKeyword",
+          // Collection endpoints filtered via @PostFilter on GetCancerStudyMetadataUseCase.execute()
+          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreStudyController.getAllStudies",
+          "org.cbioportal.application.rest.vcolumnstore.ColumnStoreStudyController.getAllStudiesMeta");
 
   private static boolean isEndpointMethod(JavaMethod method) {
     return method.isAnnotatedWith(RequestMapping.class)
@@ -164,4 +172,76 @@ public class EndpointAuthorizationArchTest {
           .because(
               "all endpoints accessing study-specific data must have @PreAuthorize "
                   + "for study-level authorization (see AGENTS.md)");
+
+  private static boolean hasSecurityAnnotation(JavaMethod method) {
+    return method.isAnnotatedWith(PostFilter.class) || method.isAnnotatedWith(PreAuthorize.class);
+  }
+
+  private static boolean isAbstract(JavaClass javaClass) {
+    return javaClass.isInterface() || javaClass.getModifiers().contains(JavaModifier.ABSTRACT);
+  }
+
+  /**
+   * Whether a call target enforces authorization: the target itself carries @PostFilter or
+   * @PreAuthorize, or it is an interface/abstract method whose concrete implementations all do.
+   */
+  private static boolean isAuthorizedCallTarget(JavaMethod target) {
+    if (!target.getOwner().getPackageName().startsWith("org.cbioportal")) {
+      return false;
+    }
+    if (hasSecurityAnnotation(target)) {
+      return true;
+    }
+    if (!isAbstract(target.getOwner()) && !target.getModifiers().contains(JavaModifier.ABSTRACT)) {
+      return false;
+    }
+    String[] parameterTypeNames =
+        target.getRawParameterTypes().stream().map(JavaClass::getName).toArray(String[]::new);
+    List<JavaClass> implementations =
+        target.getOwner().getAllSubclasses().stream().filter(c -> !isAbstract(c)).toList();
+    return !implementations.isEmpty()
+        && implementations.stream()
+            .allMatch(
+                impl ->
+                    impl.tryGetMethod(target.getName(), parameterTypeNames)
+                        .map(EndpointAuthorizationArchTest::hasSecurityAnnotation)
+                        .orElse(false));
+  }
+
+  @ArchTest
+  static final ArchRule method_exceptions_must_call_authorized_method =
+      methods()
+          .that(
+              new DescribedPredicate<JavaMethod>("are endpoints listed in METHOD_EXCEPTIONS") {
+                @Override
+                public boolean test(JavaMethod method) {
+                  return isEndpointMethod(method)
+                      && METHOD_EXCEPTIONS.contains(
+                          method.getOwner().getName() + "." + method.getName());
+                }
+              })
+          .should(
+              new ArchCondition<JavaMethod>(
+                  "call at least one method annotated with @PostFilter or @PreAuthorize") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                  boolean callsAuthorizedMethod =
+                      method.getMethodCallsFromSelf().stream()
+                          .map(call -> call.getTarget().resolveMember())
+                          .flatMap(Optional::stream)
+                          .anyMatch(EndpointAuthorizationArchTest::isAuthorizedCallTarget);
+                  if (!callsAuthorizedMethod) {
+                    events.add(
+                        SimpleConditionEvent.violated(
+                            method,
+                            String.format(
+                                "Method %s in %s is listed in METHOD_EXCEPTIONS but does not call"
+                                    + " any method annotated with @PostFilter or @PreAuthorize.",
+                                method.getName(), method.getOwner().getName())));
+                  }
+                }
+              })
+          .because(
+              "endpoints exempted in METHOD_EXCEPTIONS must delegate authorization to a method"
+                  + " annotated with @PostFilter or @PreAuthorize (see AGENTS.md)");
 }

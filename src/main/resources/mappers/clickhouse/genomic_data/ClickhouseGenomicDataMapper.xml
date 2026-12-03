@@ -132,10 +132,9 @@
                 all_samples AS (
                 SELECT sample_unique_id
                 FROM sample_derived
-                WHERE cancer_study_identifier IN
-                <foreach collection="studyViewFilterContext.studyIds" item="studyId" open="(" separator="," close=")">
-                    #{studyId}
-                </foreach>
+                WHERE
+                <include
+                    refid="org.cbioportal.infrastructure.repository.clickhouse.studyview.ClickhouseStudyViewFilterMapper.applyStudyViewFilterUsingSampleId"/>
                 ),
             </if>
             mutated_samples AS (

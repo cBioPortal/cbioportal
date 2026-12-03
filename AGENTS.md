@@ -39,11 +39,18 @@ Controllers serving only public/reference data do not need authorization. These 
 - `IndexPageController` / `LoginPageController` — UI pages
 - `PublicVirtualStudiesController` — explicitly public
 
+Method-level exceptions (endpoints without `@PreAuthorize` that delegate authorization to the service/use-case layer or perform programmatic checks):
+- `ColumnStoreStudyController` (`getAllStudies`, `getAllStudiesMeta`) — collection endpoints rely on `@PostFilter` on `GetCancerStudyMetadataUseCase.execute()`; `getStudy` has `@PreAuthorize`
+- `MutationCountController` (`fetchMutationCountsByPosition`) — aggregate mutation counts filtered to the user's readable studies via `StudyService.getAllStudies` (`@PostFilter`)
+- `GenericAssayController` / `ColumnStoreGenericAssayController` (`getGenericAssayMetaByStableId`) — study-independent entity metadata by stable ID
+- `MskEntityTranslationController` (`redirectIMPACTSampleForEpic`, `existsForEpic`) — decrypts `sampleID` first, then checks `PermissionEvaluator.hasPermission` on the resolved target study
+
+
 Any new exception must be documented here with a justification.
 
 ### Enforcement
 
-An ArchUnit test (`EndpointAuthorizationArchTest`) verifies that all `@RequestMapping` methods in `@RestController` and `@Controller` classes have `@PreAuthorize`, unless the controller or method is in a documented exceptions list. If you add a new endpoint, the test will fail unless you either:
+An ArchUnit test (`EndpointAuthorizationArchTest`) verifies that all `@RequestMapping` methods in `@RestController` and `@Controller` classes have `@PreAuthorize`, unless the controller or method is in a documented exceptions list, and that every method in `METHOD_EXCEPTIONS` calls at least one method annotated with `@PostFilter` or `@PreAuthorize`. If you add a new endpoint, the test will fail unless you either:
 1. Add `@PreAuthorize` to the method, OR
 2. Add the controller to `AUTHORIZED_EXCEPTIONS` (or the method to `METHOD_EXCEPTIONS`) with a justification comment
 

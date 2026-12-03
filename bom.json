@@ -10212,68 +10212,6 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/com.mysql/mysql-connector-j@8.2.0?type=jar",
-      "publisher" : "Oracle Corporation",
-      "group" : "com.mysql",
-      "name" : "mysql-connector-j",
-      "version" : "8.2.0",
-      "description" : "JDBC Type 4 driver for MySQL.",
-      "scope" : "required",
-      "hashes" : [
-        {
-          "alg" : "MD5",
-          "content" : "a331817ab5c572777e25539a70b51bb6"
-        },
-        {
-          "alg" : "SHA-1",
-          "content" : "56d34aea30915904b1c883f1cfae731dd2df6029"
-        },
-        {
-          "alg" : "SHA-256",
-          "content" : "06f14fbd664d0e382347489e66495ca27ab7e6c2e1d9969a496931736197465f"
-        },
-        {
-          "alg" : "SHA-512",
-          "content" : "d1a8d3c171f5295f4b695bb33417bd2cb0d2b48570e7c260fc90c646d7c1154ca87b947be2e1f47f5ea082bc3c885029f726e2f1d68023740498986d660d09d1"
-        },
-        {
-          "alg" : "SHA-384",
-          "content" : "db0e7020e9a5d395ec5d7df385f19f9260850fc6d426818fceebbcdb7eeaf5500f6a5caa2971e0c4490a0f244fd3cd24"
-        },
-        {
-          "alg" : "SHA3-384",
-          "content" : "4913d19adaae72c80f5bcc2068cbb0fcc19a4386073b487cba583f742ff8760ad77fa99ff91595e215cb4c588dc7f994"
-        },
-        {
-          "alg" : "SHA3-256",
-          "content" : "10bf2a9734315830f3ee4435bdc24cfd13b225c8ff2a35813c44f2fa2b0d5880"
-        },
-        {
-          "alg" : "SHA3-512",
-          "content" : "5d69c169c0cc43e9f9cf163c64594e342a8c53e7a428fa3a97f18c1739eae7538a33b2591ad71c8dea38f07b75317c533965a782c8dec5b5fbbfce4b35c56de9"
-        }
-      ],
-      "licenses" : [
-        {
-          "license" : {
-            "name" : "The GNU General Public License, v2 with Universal FOSS Exception, v1.0"
-          }
-        }
-      ],
-      "purl" : "pkg:maven/com.mysql/mysql-connector-j@8.2.0?type=jar",
-      "externalReferences" : [
-        {
-          "type" : "website",
-          "url" : "http://dev.mysql.com/doc/connector-j/en/"
-        },
-        {
-          "type" : "vcs",
-          "url" : "https://github.com/mysql/mysql-connector-j"
-        }
-      ]
-    },
-    {
-      "type" : "library",
       "bom-ref" : "pkg:maven/org.springframework.boot/spring-boot-starter-thymeleaf@4.1.3?type=jar",
       "publisher" : "VMware, Inc.",
       "group" : "org.springframework.boot",
@@ -15820,7 +15758,6 @@
         "pkg:maven/org.springframework.security/spring-security-web@7.1.3?type=jar",
         "pkg:maven/org.springframework.security/spring-security-jwt@1.1.1.RELEASE?type=jar",
         "pkg:maven/com.auth0/jwks-rsa@0.22.1?type=jar",
-        "pkg:maven/com.mysql/mysql-connector-j@8.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-thymeleaf@4.1.3?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-data-mongodb@4.1.3?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-oauth2-client@4.1.3?type=jar",
@@ -16801,10 +16738,6 @@
         "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.21.8?type=jar",
         "pkg:maven/com.google.guava/guava@33.7.2-jre?type=jar"
       ]
-    },
-    {
-      "ref" : "pkg:maven/com.mysql/mysql-connector-j@8.2.0?type=jar",
-      "dependsOn" : [ ]
     },
     {
       "ref" : "pkg:maven/org.springframework.boot/spring-boot-starter-thymeleaf@4.1.3?type=jar",

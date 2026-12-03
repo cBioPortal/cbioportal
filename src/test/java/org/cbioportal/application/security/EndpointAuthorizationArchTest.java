@@ -122,7 +122,8 @@ public class EndpointAuthorizationArchTest {
           "org.cbioportal.legacy.web.ClinicalAttributeController.getAllClinicalAttributes",
           "org.cbioportal.legacy.web.MolecularProfileController.getAllMolecularProfiles",
           "org.cbioportal.application.rest.vcolumnstore.ColumnStoreSampleController.getSamplesByKeyword",
-          // Collection endpoints filtered via @PostFilter on GetCancerStudyMetadataUseCase.execute()
+          // Collection endpoints filtered via @PostFilter on
+          // GetCancerStudyMetadataUseCase.execute()
           "org.cbioportal.application.rest.vcolumnstore.ColumnStoreStudyController.getAllStudies",
           "org.cbioportal.application.rest.vcolumnstore.ColumnStoreStudyController.getAllStudiesMeta");
 
@@ -161,10 +162,10 @@ public class EndpointAuthorizationArchTest {
                         SimpleConditionEvent.violated(
                             method,
                             String.format(
-                                "Method %s in %s is a REST endpoint without @PreAuthorize. "
-                                    + "Either add @PreAuthorize or add the controller to "
-                                    + "AUTHORIZED_EXCEPTIONS or METHOD_EXCEPTIONS in EndpointAuthorizationArchTest "
-                                    + "with a justification.",
+                                "Method %s in %s is a REST endpoint without @PreAuthorize. Either"
+                                    + " add @PreAuthorize or add the controller to"
+                                    + " AUTHORIZED_EXCEPTIONS or METHOD_EXCEPTIONS in"
+                                    + " EndpointAuthorizationArchTest with a justification.",
                                 method.getName(), controllerName)));
                   }
                 }
@@ -182,8 +183,8 @@ public class EndpointAuthorizationArchTest {
   }
 
   /**
-   * Whether a call target enforces authorization: the target itself carries @PostFilter or
-   * @PreAuthorize, or it is an interface/abstract method whose concrete implementations all do.
+   * Whether a call target enforces authorization: the target itself carries @PostFilter
+   * or @PreAuthorize, or it is an interface/abstract method whose concrete implementations all do.
    */
   private static boolean isAuthorizedCallTarget(JavaMethod target) {
     if (!target.getOwner().getPackageName().startsWith("org.cbioportal")) {

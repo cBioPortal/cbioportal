@@ -17,6 +17,7 @@ import org.cbioportal.legacy.model.GenomicDataCountItem;
 import org.cbioportal.legacy.web.parameter.DataFilterValue;
 import org.cbioportal.legacy.web.parameter.GenomicDataBinFilter;
 import org.cbioportal.legacy.web.parameter.GenomicDataFilter;
+import org.cbioportal.legacy.web.parameter.SampleIdentifier;
 import org.cbioportal.legacy.web.parameter.StudyViewFilter;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -239,6 +240,70 @@ public class ClickhouseGenomicDataMapperTest {
         .flatExtracting(GenomicDataCountItem::getCounts)
         .extracting(GenomicDataCount::getSampleIds)
         .containsOnlyNulls();
+  }
+
+  @Test
+  public void getMutationCountsByTypeAddSampleIdKeepsNotProfiledInsideSampleSelection() {
+    // A custom selection sends sampleIdentifiers without studyIds. Not Profiled must stay
+    // inside the selection instead of covering the whole study (or failing on null studyIds).
+    StudyViewFilter studyViewFilter = new StudyViewFilter();
+    studyViewFilter.setSampleIdentifiers(
+        List.of(
+            sampleIdentifier("tcga-a1-a0sb-01"), // mutated
+            sampleIdentifier("tcga-a1-a0sj-01"), // not mutated
+            sampleIdentifier("tcga-a1-a0sq-01"))); // not profiled
+
+    List<GenomicDataCountItem> actualCounts =
+        mapper.getMutationCountsByType(
+            StudyViewFilterFactory.make(studyViewFilter, null, List.of(STUDY_TCGA_PUB), null),
+            List.of(new GenomicDataFilter("AKT1", "mutation")),
+            true,
+            HUGO_GENE_SYMBOL);
+
+    List<GenomicDataCountItem> expectedCounts =
+        List.of(
+            new GenomicDataCountItem(
+                "AKT1",
+                "mutations",
+                List.of(
+                    new GenomicDataCount(
+                        "nonsense mutation",
+                        "nonsense_mutation",
+                        1,
+                        1,
+                        List.of("study_tcga_pub_tcga-a1-a0sb-01")))),
+            new GenomicDataCountItem(
+                "AKT1",
+                "Not Mutated",
+                List.of(
+                    new GenomicDataCount(
+                        "Not Mutated",
+                        "NOT_MUTATED",
+                        1,
+                        1,
+                        List.of("study_tcga_pub_tcga-a1-a0sj-01")))),
+            new GenomicDataCountItem(
+                "AKT1",
+                "Not Profiled",
+                List.of(
+                    new GenomicDataCount(
+                        "Not Profiled",
+                        "NOT_PROFILED",
+                        1,
+                        1,
+                        List.of("study_tcga_pub_tcga-a1-a0sq-01")))));
+
+    assertThat(actualCounts)
+        .usingRecursiveComparison()
+        .ignoringCollectionOrder()
+        .isEqualTo(expectedCounts);
+  }
+
+  private static SampleIdentifier sampleIdentifier(String sampleId) {
+    SampleIdentifier sampleIdentifier = new SampleIdentifier();
+    sampleIdentifier.setStudyId(STUDY_TCGA_PUB);
+    sampleIdentifier.setSampleId(sampleId);
+    return sampleIdentifier;
   }
 
   @Test

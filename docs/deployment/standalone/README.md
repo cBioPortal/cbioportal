@@ -33,7 +33,12 @@ host.
 
 ## 1. Download files
 
-Create a directory for the deployment, and run all the commands in this guide inside it.
+Create a directory for the deployment, and run all the commands in this guide inside it. Create
+the `study` directory in it now, where you will put the studies to import:
+
+```shell
+mkdir study
+```
 
 **`VUEs.json`**, the list of variants that Genome Nexus annotates differently from the VEP. Genome
 Nexus reads it when it starts, and does not start without it:
@@ -49,8 +54,15 @@ This guide was tested with version 7.3 of the data, `mskcc/oncokb:6.6.5-no-front
 `oncokb/oncokb-transcript:0.9.4`.
 
 If you are not using OncoKB, delete the `oncokb`, `oncokb-database`, `oncokb-transcript` and
-`oncokb-transcript-database` services and their volumes from `docker-compose.yml` in the next step,
-and add `show.oncokb=false` to `application.properties`.
+`oncokb-transcript-database` services and their volumes from `docker-compose.yml` in the next step.
+In `application.properties`, delete `oncokb.public_api.url` and add `show.oncokb=false`.
+
+> [!WARNING]
+> Make sure the `study` directory, `VUEs.json`, `oncokb.sql.gz` and `oncokb_transcript.sql.gz` are
+> in place before you start the portal. If a file or directory that `docker-compose.yml` mounts does
+> not exist, Docker creates an empty directory with its name instead, owned by root. For a file,
+> the service that reads it then fails; for `study`, you cannot write to it without `sudo`. Delete
+> that directory before you try again.
 
 ## 2. Create the configuration files
 
@@ -81,6 +93,8 @@ services:
       CLICKHOUSE_DB: cbioportal
       CLICKHOUSE_USER: cbio_user
       CLICKHOUSE_PASSWORD: cbio_password
+      # Replaces the image's -Xms2G -Xmx8G; without -Xmx, Java's heap is a quarter of the container's memory
+      JAVA_OPTS: -Xmx4g -XX:+UseShenandoahGC
     volumes:
     # The import tools read this file too, since it is at $PORTAL_HOME/application.properties
     - ./application.properties:/cbioportal/application.properties:ro
@@ -98,8 +112,8 @@ services:
         gunzip -c /cbioportal/db-scripts/clickhouse/init/seed-*.sql.gz | ch
       fi
       python3 /cbioportal/db-scripts/clickhouse/migrate/migrate_db.py --populate-derived-tables
-      exec java -XX:+UseShenandoahGC -cp '/cbioportal-webapp:/cbioportal-webapp/lib/*' org.cbioportal.PortalApplication \
-        --spring.config.additional-location=file:/cbioportal/application.properties
+      exec java $$JAVA_OPTS -cp '/cbioportal-webapp:/cbioportal-webapp/lib/*' org.cbioportal.PortalApplication \
+        --spring.config.additional-location=file:/cbioportal/application.properties $$WEBAPP_OPTS
     healthcheck:
       test: curl -f http://localhost:8080/api/health
       interval: 10s
@@ -399,6 +413,7 @@ staticClients:
   # NOTE: CHANGE THIS before using it in production!
   # Must match the client-secret in application.properties
   secret: change-me
+  # The portal's address as users' browsers see it; see the note below
   redirectURIs: [ "http://localhost:8080/login/oauth2/code/dex" ]
 # Users log in with the email address and password listed here
 enablePasswordDB: true
@@ -414,6 +429,12 @@ The example user's password is `change-me`. Replace the user as described in
 [Add users](#5-add-users), and the client secret `change-me` with the same random string in both
 `dex.yaml` and `application.properties`.
 
+Dex only sends users back to the addresses listed in `redirectURIs`. If users reach the portal at
+any address other than `http://localhost:8080/`, such as the server's hostname or another port,
+change the entry to match it, for example
+`http://cbioportal.example.org:8080/login/oauth2/code/dex`. Otherwise Dex refuses to log them in,
+with "Unregistered redirect_uri".
+
 ## 3. Start the portal
 
 ```shell
@@ -426,9 +447,9 @@ took about a minute in our tests. If it is interrupted while doing that, run
 `docker compose down -v` to start again from empty databases. If the command fails,
 `docker compose ps` and `docker compose logs <service>` show what went wrong.
 
-Then open `http://localhost:8080/`, which sends you to Dex to log in. Until you have
-[added yourself as a user](#5-add-users) in both Dex and the portal, you will end up back on the
-portal's login page.
+Then open `http://localhost:8080/`, which sends you to Dex to log in. You can log in to Dex as the
+example user, but the portal turns away every user who is not in its `users` table, so you will end
+up back on the portal's login page until you [add the user to the portal](#5-add-users).
 
 ## 4. Load Genome Nexus's data (optional)
 
@@ -454,7 +475,9 @@ straight into MySQL, which can take hours. The restart clears Genome Nexus's cac
 
 With its data loaded, Genome Nexus needs more memory: in our tests, it ran out of Java heap space
 while starting with a 1 GB heap, and worked with 3 GB. Java's default heap is a quarter of the
-host's memory. We tested the second command with only the first 50 MB of the Ensembl database,
+memory available to the container. To set it explicitly, add `JDK_JAVA_OPTIONS: -Xmx3g` to the
+`environment` of `genome-nexus-grch37` (the image starts `java` directly, so it ignores
+`JAVA_OPTS`). We tested the second command with only the first 50 MB of the Ensembl database,
 because all of it is too large for our test machine.
 
 The VEP can also add PolyPhen, SIFT and AlphaMissense predictions, with extra data files; see the
@@ -467,7 +490,8 @@ database, which says which studies they can see.
 
 **In Dex**, add an entry under `staticPasswords` in `dex.yaml`, and run
 `docker compose restart dex`. The `hash` is a bcrypt hash of the user's password, which
-`mkpasswd -m bcrypt` makes.
+`mkpasswd -m bcrypt -R 10` makes (on Debian and Ubuntu, `mkpasswd` is in the `whois` package).
+Without `-R 10`, `mkpasswd` uses a lower cost than the 10 that bcrypt normally uses.
 
 **In the portal:** with `authorization=true`, the portal only lets in users listed in its `users`
 table, and shows them only the studies granted to them in its `authorities` table (see
@@ -498,7 +522,6 @@ whether OncoKB and Genome Nexus are working. Download it from the
 
 ```shell
 curl -fLO https://datahub.assets.cbioportal.org/acyc_mskcc_2013.tar.gz
-mkdir -p study
 tar -xzf acyc_mskcc_2013.tar.gz -C study
 ```
 
@@ -549,7 +572,9 @@ For studies with `reference_genome: hg38`, add Genome Nexus for GRCh38 alongside
 ## 8. Use an identity provider outside the network (optional)
 
 Instead of Dex, the portal can use your organization's own OpenID Connect or SAML provider (see
-[Authorization and Authentication](/deployment/authorization-and-authentication/User-Authorization.md)).
+[Authenticating Users via SAML](/deployment/authorization-and-authentication/Authenticating-Users-via-SAML.md)
+and, for OpenID Connect,
+[Authenticating and Authorizing Users via Keycloak](/deployment/authorization-and-authentication/Authenticating-and-Authorizing-Users-via-keycloak.md)).
 The portal then has to reach the provider itself, to fetch its configuration and keys and to
 exchange login codes for tokens, which it cannot do from the internal network.
 

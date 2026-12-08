@@ -915,21 +915,6 @@ workflows:
             requires:
               - checkout_pr
               - pull_cbioportal_test_codebase
-        # Manual gate on fork PRs for the jobs below that use the remote
-        # ClickHouse credentials (clickhouse-public-staging-ro-user context).
-        # A context does not stop a job from running, so without this gate a
-        # fork PR runs them unattended.
-        #
-        # Filtered to pull/.*, which is CIRCLE_BRANCH only on fork builds
-        # (fork #12431, same-repo #12361), so same-repo builds have no gate.
-        # CircleCI drops a filtered-out job from requires: and skips a job
-        # left with none, so each job requiring the gate must also require a
-        # job that always runs.
-        - approve_clickhouse_tests:
-            type: approval
-            filters:
-              branches:
-                only: /^pull\/.*$/
         # Playwright localdb e2e, replacing the retired WDIO run_e2e_localdb_tests.
         # Shards need the frontend dist/specs (build_frontend) and the PR's
         # backend image tar (build_web_and_data_image); cbioportal-test +
@@ -938,7 +923,6 @@ workflows:
             context:
               - clickhouse-public-staging-ro-user
             requires:
-              - approve_clickhouse_tests
               - build_frontend
               - build_web_and_data_image
         - e2e_localdb_shards:
@@ -950,7 +934,6 @@ workflows:
             context:
               - clickhouse-public-staging-ro-user
             requires:
-              - approve_clickhouse_tests
               - build_frontend
               - build_web_and_data_image
         - e2e_localdb_shards:
@@ -962,24 +945,20 @@ workflows:
             context:
               - clickhouse-public-staging-ro-user
             requires:
-              - approve_clickhouse_tests
               - build_frontend
               - build_web_and_data_image
         # Intentionally NOT requiring e2e_localdb_shards: this job polls the
         # CircleCI API for the shards' terminal state and merges, so the
         # merged HTML report is produced even when shards are red. This is
-        # the check to mark required for branch protection. The gate holds it
-        # until fork shards are released; pull_cbioportal_frontend_codebase
-        # always runs and supplies the frontend checkout.
+        # the check to mark required for branch protection.
+        # pull_cbioportal_frontend_codebase supplies the frontend checkout.
         - e2e_localdb_merge:
             requires:
-              - approve_clickhouse_tests
               - pull_cbioportal_frontend_codebase
         - run_api_tests:
             context:
               - clickhouse-public-staging-ro-user
             requires:
-              - approve_clickhouse_tests
               - build_web_image
         - run_security_tests:
             context:

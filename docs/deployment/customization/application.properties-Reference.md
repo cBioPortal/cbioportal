@@ -541,6 +541,16 @@ wsi.tile_server.url=https://cbioportal.example.org/wsi
 
 If this property is unset, the viewer is hidden.
 
+To show an image-use notice at the top of the viewer's Details sidebar, set
+`wsi.image_notice`. The first sentence is shown in bold. Users can dismiss the
+notice; the dismissal is remembered in their browser until the text changes.
+
+```properties
+wsi.image_notice=Pathology images are for research use only. Please contact the Department of Pathology before using them in a publication.
+```
+
+If this property is unset, no notice is shown.
+
 The study's clinical files can also carry six slide-count attributes, which
 the Study View shows: `WSI_{SAMPLE,PATIENT}_SLIDE_COUNT` and the part- and
 block-matched `WSI_{SAMPLE,PATIENT}_{PART,BLOCK}_MATCHED_SLIDE_COUNT`

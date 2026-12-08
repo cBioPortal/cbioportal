@@ -119,4 +119,19 @@ public class FrontendPropertiesServiceImplTest {
             .getFrontendProperties()
             .get("oql_wizard_enabled"));
   }
+
+  @Test
+  public void chatSidebarIsOffByDefault() {
+    assertEquals(
+        "false", serviceWith(null, null).getFrontendProperties().get("chat_sidebar_enabled"));
+  }
+
+  @Test
+  public void chatSidebarEnabledReachesTheFrontend() {
+    assertEquals(
+        "true",
+        serviceWith("chat.sidebar.enabled", "true")
+            .getFrontendProperties()
+            .get("chat_sidebar_enabled"));
+  }
 }

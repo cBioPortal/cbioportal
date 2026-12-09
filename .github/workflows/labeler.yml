@@ -6,7 +6,13 @@
 # https://github.com/actions/labeler
 
 name: Labeler
-on: [pull_request]
+# pull_request_target gives fork PRs a writable token; safe because no PR code is checked out
+# (the labeler reads .github/labeler.yml from the base branch and the changed files from the API)
+on: [pull_request_target]
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   label:

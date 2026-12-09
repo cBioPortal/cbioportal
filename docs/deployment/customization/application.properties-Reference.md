@@ -551,6 +551,11 @@ wsi.image_notice=Pathology images are for research use only. Please contact the 
 
 If this property is unset, no notice is shown.
 
+`application.properties` is read as ISO-8859-1, so write any other character
+as a `\uXXXX` escape: `\u2014` for an em dash, `\u201c` and `\u201d` for
+curly quotes. To choose where the bold lead ends, for example when it ends in
+a single letter ("Cohort A."), put a blank line (`\n\n`) after it.
+
 The study's clinical files can also carry six slide-count attributes, which
 the Study View shows: `WSI_{SAMPLE,PATIENT}_SLIDE_COUNT` and the part- and
 block-matched `WSI_{SAMPLE,PATIENT}_{PART,BLOCK}_MATCHED_SLIDE_COUNT`

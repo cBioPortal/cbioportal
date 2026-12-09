@@ -14,6 +14,7 @@ import org.cbioportal.infrastructure.repository.clickhouse.config.MyBatisConfig;
 import org.cbioportal.legacy.model.ClinicalDataCount;
 import org.cbioportal.legacy.model.GenomicDataCount;
 import org.cbioportal.legacy.model.GenomicDataCountItem;
+import org.cbioportal.legacy.web.parameter.ClinicalDataFilter;
 import org.cbioportal.legacy.web.parameter.DataFilterValue;
 import org.cbioportal.legacy.web.parameter.GenomicDataBinFilter;
 import org.cbioportal.legacy.web.parameter.GenomicDataFilter;
@@ -292,6 +293,60 @@ public class ClickhouseGenomicDataMapperTest {
                         1,
                         1,
                         List.of("study_tcga_pub_tcga-a1-a0sq-01")))));
+
+    assertThat(actualCounts)
+        .usingRecursiveComparison()
+        .ignoringCollectionOrder()
+        .isEqualTo(expectedCounts);
+  }
+
+  @Test
+  public void getMutationCountsByTypeAddSampleIdKeepsNotProfiledInsideClinicalFilter() {
+    // studyIds set, but a clinical filter narrows the cohort to patient tcga-a1-a0sb:
+    // a0sb-01 (mutated) and a0sb-02 (not profiled). The rest of the study must not count as Not
+    // Profiled.
+    StudyViewFilter studyViewFilter = new StudyViewFilter();
+    studyViewFilter.setStudyIds(List.of(STUDY_TCGA_PUB));
+    DataFilterValue no = new DataFilterValue();
+    no.setValue("no");
+    ClinicalDataFilter clinicalDataFilter = new ClinicalDataFilter();
+    clinicalDataFilter.setAttributeId("retrospective_collection");
+    clinicalDataFilter.setValues(List.of(no));
+    studyViewFilter.setClinicalDataFilters(List.of(clinicalDataFilter));
+
+    List<GenomicDataCountItem> actualCounts =
+        mapper.getMutationCountsByType(
+            StudyViewFilterFactory.make(studyViewFilter, null, studyViewFilter.getStudyIds(), null),
+            List.of(new GenomicDataFilter("AKT1", "mutation")),
+            true,
+            HUGO_GENE_SYMBOL);
+
+    List<GenomicDataCountItem> expectedCounts =
+        List.of(
+            new GenomicDataCountItem(
+                "AKT1",
+                "mutations",
+                List.of(
+                    new GenomicDataCount(
+                        "nonsense mutation",
+                        "nonsense_mutation",
+                        1,
+                        1,
+                        List.of("study_tcga_pub_tcga-a1-a0sb-01")))),
+            new GenomicDataCountItem(
+                "AKT1",
+                "Not Mutated",
+                List.of(new GenomicDataCount("Not Mutated", "NOT_MUTATED", 0, 0))),
+            new GenomicDataCountItem(
+                "AKT1",
+                "Not Profiled",
+                List.of(
+                    new GenomicDataCount(
+                        "Not Profiled",
+                        "NOT_PROFILED",
+                        1,
+                        1,
+                        List.of("study_tcga_pub_tcga-a1-a0sb-02")))));
 
     assertThat(actualCounts)
         .usingRecursiveComparison()

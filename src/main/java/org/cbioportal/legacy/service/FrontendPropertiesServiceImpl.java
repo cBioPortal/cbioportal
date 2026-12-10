@@ -216,7 +216,8 @@ public class FrontendPropertiesServiceImpl implements FrontendPropertiesService 
     oql_wizard_enabled("oql_wizard.enabled", "false"),
     chat_sidebar_enabled("chat.sidebar.enabled", "false"),
 
-    wsi_tile_server_url("wsi.tile_server.url", null);
+    wsi_tile_server_url("wsi.tile_server.url", null),
+    wsi_image_notice("wsi.image_notice", null);
 
     private final String propertyName;
     private final String defaultValue;

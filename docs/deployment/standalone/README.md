@@ -18,6 +18,9 @@ outside world and no DNS for outside names. Only `nginx` is also on an ordinary 
 can publish port 8080. The portal is served over plain HTTP, at `http://localhost:8080/` on the
 host.
 
+With Genome Nexus's data loaded, the services may need up to about 14 GB of memory, so use a host
+with at least 16 GB.
+
 | Service | Image | Purpose |
 |---|---|---|
 | `nginx` | `nginx` | Serves the portal, Dex's login pages and the Genome Nexus API at port 8080 of the host |
@@ -93,7 +96,7 @@ services:
       CLICKHOUSE_DB: cbioportal
       CLICKHOUSE_USER: cbio_user
       CLICKHOUSE_PASSWORD: cbio_password
-      # Replaces the image's -Xms2G -Xmx8G; without -Xmx, Java's heap is a quarter of the container's memory
+      # Replaces the image's -Xms2G -Xmx8G; Shenandoah gives unused memory back to the host
       JAVA_OPTS: -Xmx4g -XX:+UseShenandoahGC
     volumes:
     # The import tools read this file too, since it is at $PORTAL_HOME/application.properties
@@ -143,6 +146,7 @@ services:
     networks: [ internal ]
     environment:
       SPRING_DATA_MONGODB_URI: mongodb://cbioportal-session-database:27017/session_service
+      JAVA_OPTS: -Xmx256m
     healthcheck:
       test: curl -f http://localhost:8080/info
       interval: 10s
@@ -153,6 +157,8 @@ services:
     image: mongo:4.2
     restart: unless-stopped
     networks: [ internal ]
+    # Otherwise MongoDB's cache can grow to half of the host's memory
+    command: [ mongod, --wiredTigerCacheSizeGB, "0.25" ]
     volumes:
     - session-data:/data/db
   dex:
@@ -173,6 +179,8 @@ services:
       VEP_URL: http://genome-nexus-grch37-vep:8080/vep/human/hgvs/VARIANT
       VEP_STATIC: "true"
       REVUE_URL: http://genome-nexus-vues/VUEs.json
+      # The image starts java directly, so it ignores JAVA_OPTS; with step 4's data, it needs 3 GB
+      JDK_JAVA_OPTIONS: -Xmx3g -XX:+UseShenandoahGC
     depends_on:
       genome-nexus-grch37-mongo: { condition: service_started }
       genome-nexus-grch37-vep: { condition: service_started }
@@ -196,6 +204,7 @@ services:
       MYSQL_PORT: 3306
       MYSQL_USER: root
       MYSQL_PASSWORD: vep
+      JDK_JAVA_OPTIONS: -Xmx512m
     depends_on:
       genome-nexus-grch37-vep-mysql: { condition: service_started }
   genome-nexus-grch37-vep-mysql:
@@ -223,7 +232,7 @@ services:
     restart: unless-stopped
     networks: [ internal ]
     environment:
-      # Without an explicit -Xmx, OncoKB was killed for running out of memory on macOS (Docker Desktop)
+      # OncoKB runs on Java 8, which has no Shenandoah
       JAVA_OPTS: >-
         -Xmx1g
         -Djdbc.driverClassName=com.mysql.jdbc.Driver
@@ -267,6 +276,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://oncokb-transcript-database:3306/oncokb_transcript?useUnicode=yes&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: oncokb
       SPRING_DATASOURCE_PASSWORD: oncokb
+      JAVA_OPTS: -Xmx512m
     healthcheck:
       # Without a token the answer is 401, which still shows that it is up
       test: curl http://localhost:9090/api/account
@@ -482,13 +492,6 @@ the project's networks, because it downloads ClinVar from
 of its own, which `mongodump` then copies into `genome-nexus-grch37-mongo`; this took less than
 three minutes in our tests. The second command downloads the VEP's Ensembl database (11 GB)
 straight into MySQL, which can take hours. The restart clears Genome Nexus's caches.
-
-With its data loaded, Genome Nexus needs more memory: in our tests, it ran out of Java heap space
-while starting with a 1 GB heap, and worked with 3 GB. Java's default heap is a quarter of the
-memory available to the container. To set it explicitly, add `JDK_JAVA_OPTIONS: -Xmx3g` to the
-`environment` of `genome-nexus-grch37` (the image starts `java` directly, so it ignores
-`JAVA_OPTS`). We tested the second command with only the first 50 MB of the Ensembl database,
-because all of it is too large for our test machine.
 
 The VEP can also add PolyPhen, SIFT and AlphaMissense predictions, with extra data files; see the
 [Genome Nexus VEP repository](https://github.com/genome-nexus/genome-nexus-vep).

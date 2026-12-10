@@ -86,7 +86,7 @@ services:
       cbioportal: { condition: service_healthy, restart: true }
       dex: { condition: service_started, restart: true }
   cbioportal:
-    image: cbioportal/cbioportal:7.2.8
+    image: cbioportal/cbioportal:7.2.9
     restart: unless-stopped
     networks: [ internal ]
     environment:

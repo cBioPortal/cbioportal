@@ -494,17 +494,19 @@ services, replacing whatever is there:
 # Without a small cache, the importer's MongoDB may run out of memory
 docker run --rm --entrypoint bash genomenexus/gn-mongo:1.5 -c 'mongod --wiredTigerCacheSizeGB 0.5 --fork --logpath /tmp/mongod.log >&2 && bash /docker-entrypoint-initdb.d/import_mongo.sh >&2 && mongodump --db annotator --archive' |
   docker compose exec -T genome-nexus-grch37-mongo mongorestore --archive --drop
-curl -fL https://genome-nexus-vep111-data.s3.us-east-1.amazonaws.com/homo_sapiens_core_111_37.sql |
-  docker compose exec -T genome-nexus-grch37-vep-mysql mysql -uroot -pvep homo_sapiens_core_111_37
+# If the download stops, run the same command again to continue it
+curl -fLO -C - --retry 10 --speed-limit 100000 --speed-time 60 https://genome-nexus-vep111-data.s3.us-east-1.amazonaws.com/homo_sapiens_core_111_37.sql
+docker compose exec -T genome-nexus-grch37-vep-mysql mysql -uroot -pvep homo_sapiens_core_111_37 < homo_sapiens_core_111_37.sql
+rm homo_sapiens_core_111_37.sql
 docker compose restart genome-nexus-grch37
 ```
 
 The first command runs Genome Nexus's importer, `genomenexus/gn-mongo:1.5`, in a container outside
 the project's networks, because it downloads ClinVar from
 `genome-nexus-static-data.s3.us-east-1.amazonaws.com`. The importer loads its data into a MongoDB
-of its own, which `mongodump` then copies into `genome-nexus-grch37-mongo`. The second command
-downloads the VEP's Ensembl database (11 GB) straight into MySQL, which can take hours. The restart
-clears Genome Nexus's caches.
+of its own, which `mongodump` then copies into `genome-nexus-grch37-mongo`. The next commands
+download the VEP's Ensembl database (11 GB) and load it into MySQL, which can take hours. The
+restart clears Genome Nexus's caches.
 
 The VEP can also add PolyPhen, SIFT and AlphaMissense predictions, with extra data files; see the
 [Genome Nexus VEP repository](https://github.com/genome-nexus/genome-nexus-vep).

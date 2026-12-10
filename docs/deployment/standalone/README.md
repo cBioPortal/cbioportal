@@ -610,6 +610,19 @@ provider's hostname resolve to the proxy inside the portal's container. The TLS 
 runs from the portal to the provider, so the portal checks the provider's certificate as usual, and
 the proxy cannot see the traffic.
 
+## Requests from the services
+
+Some services try to contact outside hosts. On the internal network, these requests fail at once,
+with an `UnknownHostException` in the service's log:
+
+| Service | Host | What happens |
+|---|---|---|
+| `genome-nexus-grch37` | `myvariant.info` | The gnomAD and dbSNP columns of the mutation tables, which are hidden by default, stay empty |
+| `genome-nexus-grch37` | `files.rcsb.org` | "View 3D Structure" shows no titles or organisms for protein structures |
+| `oncokb` | `grch38.genomenexus.org` | OncoKB cannot annotate GRCh38 genomic positions until you [add Genome Nexus for GRCh38](#7-add-genome-nexus-for-grch38-optional). The portal only asks OncoKB about protein changes, so this only matters to other users of OncoKB's API |
+
+`metaImport.py`'s `-oncokb` option always uses the public OncoKB, so it does not work here.
+
 ## Requests from users' browsers
 
 The portal's frontend runs in the browser, which may contact outside services even though the

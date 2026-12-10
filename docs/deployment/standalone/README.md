@@ -16,7 +16,7 @@ import tools.
 All containers are on a Docker network created with `internal: true`, which has no route to the
 outside world and no DNS for outside names. Only `nginx` is also on an ordinary network, so that it
 can publish port 8080. The portal is served over plain HTTP, at `http://localhost:8080/` on the
-host.
+host. Before users reach it from other machines, [serve it over HTTPS](#use-https).
 
 With Genome Nexus's data loaded, the services may need up to about 14 GB of memory, so use a host
 with at least 16 GB.
@@ -609,6 +609,35 @@ A `links` entry such as `egress-proxy:login.example.org` in the `cbioportal` ser
 provider's hostname resolve to the proxy inside the portal's container. The TLS connection still
 runs from the portal to the provider, so the portal checks the provider's certificate as usual, and
 the proxy cannot see the traffic.
+
+## Use HTTPS
+
+Over plain HTTP, anyone who can see the network traffic between users and the server can read
+users' passwords, their session cookies and the data that the portal shows them. To serve the
+portal over HTTPS instead, put a certificate and its key for the server's hostname, such as
+`cbioportal.example.org`, in `tls.crt` and `tls.key`, and change:
+
+- In `docker-compose.yml`, the `nginx` service's `ports` to `[ "443:443" ]`, and add to its
+  `volumes`:
+  ```yaml
+  - ./tls.crt:/etc/nginx/tls.crt:ro
+  - ./tls.key:/etc/nginx/tls.key:ro
+  ```
+- In `nginx.conf`, replace `listen 80;` with:
+  ```nginx
+  listen 443 ssl;
+  ssl_certificate /etc/nginx/tls.crt;
+  ssl_certificate_key /etc/nginx/tls.key;
+  ```
+  and add `proxy_set_header X-Forwarded-Proto https;` to `location /`.
+- In `application.properties`, add `server.forward-headers-strategy=native`, so that the portal
+  uses `X-Forwarded-Proto` when it builds its own address, such as the one it sends Dex to return
+  to. The portal then also marks its session cookies as `Secure`.
+- In `dex.yaml`, change `redirectURIs` to `https://cbioportal.example.org/login/oauth2/code/dex`.
+
+Then run `docker compose up -d` and `docker compose restart cbioportal dex`. To publish HTTPS on a
+port other than 443, also add `proxy_set_header X-Forwarded-Port <port>;` to `location /`, and put
+the port in `redirectURIs`.
 
 ## Requests from the services
 

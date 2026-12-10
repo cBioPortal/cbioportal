@@ -549,9 +549,10 @@ matched slides, patient counts include unmatched slides. The part- and
 block-matched counts don't overlap: a slide matched to a block is counted only
 as block-matched. A sample or patient without a viewable slide has `NA`.
 
-**Note:** This is an internal MSK prototype. The tile server checks access by
-calling `GET /api/studies/{studyId}` with the user's session cookie at the
-ingress.
+**Note:** This is an internal MSK prototype. The proxy in front of the tile
+server checks access by calling `GET /api/studies/{studyId}/access` with the
+user's session cookie; see
+[Authorizing Proxied Services](../authorization-and-authentication/Authorizing-Proxied-Services.md).
 
 ## OncoPrint
 

@@ -355,6 +355,7 @@ genomenexus.url.grch38=/genome-nexus/grch38
 
 # Keep browsers from contacting services outside the network
 show.civic=false
+show.ndex=false
 study_download_url=
 ```
 
@@ -655,17 +656,24 @@ with an `UnknownHostException` in the service's log:
 ## Requests from users' browsers
 
 The portal's frontend runs in the browser, which may contact outside services even though the
-servers cannot. Users' browsers need to reach `cdnjs.cloudflare.com`, which serves the Font Awesome
-icons on the portal's pages. `show.civic` and `study_download_url` in `application.properties` turn
-off two other requests. These remain:
+servers cannot. Users' browsers need to reach `cdnjs.cloudflare.com`, which serves some of the
+icons on the portal's pages. `show.civic`, `show.ndex` and `study_download_url` in
+`application.properties` turn off three other services. These remain:
 
 | Host | When | What happens if the browser cannot reach it |
 |---|---|---|
-| `mygene.info` | Mutations tab | Parts of the mutation diagram that depend on UniProt can be missing |
+| `mygene.info`, `rest.uniprot.org` | Mutations tab | The gene's UniProt ID is missing above the mutation diagram |
 | `www.ebi.ac.uk` | Mutations tab, once Genome Nexus has its data | The mutation diagram has no protein features (such as topology) from UniProt |
-| `g2s.genomenexus.org` | Mutations tab, once Genome Nexus has its data | "View 3D Structure" has no protein structures to show |
-| `api.digitalslidearchive.org` | Patient pages, only for patient IDs containing `TCGA` | No link to tissue images. The request includes the patient ID |
+| `g2s.genomenexus.org`, `alphafold.ebi.ac.uk`, `models.rcsb.org`, `files.rcsb.org` | "View 3D Structure" on the Mutations tab | No protein structures to show |
 | `igv.org`, `s3.amazonaws.com` | Patient pages and the CN Segments tab, for the genome browser | The genome browser cannot load the reference genome |
+| `api.digitalslidearchive.org` | Patient pages, for patient IDs containing `TCGA` | No Tissue Image tab. The request includes the patient ID |
+| `raw.githubusercontent.com` | Patient pages, in studies whose ID contains `tcga` | No Pathology Report tab. The request includes the patient ID |
+| `eutils.ncbi.nlm.nih.gov` | Lists of references, such as in OncoKB's annotations | Only the PubMed IDs of the references are shown, not their titles |
+| `frontend.cbioportal.org` | Downloading a chart as PDF | The PDF does not embed its font |
+| `docs.google.com` | Opening a PDF in a study's or patient's resources | The PDF is not shown. Google receives the PDF's address |
+| `docs.cbioportal.org`, `www.googletagmanager.com` | The Tutorials and News tabs in the header, and the OQL help page | The pages do not load |
 
-Links to outside pages, such as the Web API, Tutorials, FAQ, News and About tabs in the header, only
-matter if users click them; the `skin.show_*_tab` properties hide them.
+Users can also send data out deliberately: "Jupyter Notebook" in the Oncoprint's download menu
+sends the query's mutations to `cbio-jupyter.netlify.app`. Hide the Tutorials and News tabs with
+`skin.show_tutorials_tab=false` and `skin.show_news_tab=false`. Other links to outside pages, such
+as the other tabs in the header, only matter if users click them.

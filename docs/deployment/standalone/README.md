@@ -417,7 +417,7 @@ staticClients:
   redirectURIs: [ "http://localhost:8080/login/oauth2/code/dex" ]
 # Users log in with the email address and password listed here
 enablePasswordDB: true
-# Just an example; see 'Add users' below:
+# The example user that this guide logs in as; see 'Change or add users' below
 staticPasswords:
 - email: jane.doe@example.org
   hash: "$2y$10$KXphvGqg/3.cGgk3xGNpaudiLCF01D5E8fHioXBhNRD8qVj4Q2alO"
@@ -425,9 +425,10 @@ staticPasswords:
   userID: jane.doe
 ```
 
-The example user's password is `change-me`. Replace the user as described in
-[Add users](#5-add-users), and the client secret `change-me` with the same random string in both
-`dex.yaml` and `application.properties`.
+This guide logs in as the example user, `jane.doe@example.org` with the password `change-me`.
+Before anyone else can reach the portal, change that password or replace the user as described in
+[Change or add users](#5-change-or-add-users-optional), and replace the client secret `change-me`
+with the same random string in both `dex.yaml` and `application.properties`.
 
 Dex only sends users back to the addresses listed in `redirectURIs`. If users reach the portal at
 any address other than `http://localhost:8080/`, such as the server's hostname or another port,
@@ -447,9 +448,18 @@ took about a minute in our tests. If it is interrupted while doing that, run
 `docker compose down -v` to start again from empty databases. If the command fails,
 `docker compose ps` and `docker compose logs <service>` show what went wrong.
 
-Then open `http://localhost:8080/`, which sends you to Dex to log in. You can log in to Dex as the
-example user, but the portal turns away every user who is not in its `users` table, so you will end
-up back on the portal's login page until you [add the user to the portal](#5-add-users).
+The portal only lets in users listed in its `users` table, so add the example user to it, and grant
+them every study:
+
+```shell
+docker compose exec -T cbioportal-database sh -c 'clickhouse-client --user cbio_user --password "$CLICKHOUSE_PASSWORD" --database cbioportal' <<'EOF'
+INSERT INTO users (email, name, enabled) VALUES ('jane.doe@example.org', 'Jane Doe', 1);
+INSERT INTO authorities (email, authority) VALUES ('jane.doe@example.org', 'cbioportal:ALL');
+EOF
+```
+
+Then open `http://localhost:8080/`, which sends you to Dex, and log in as `jane.doe@example.org`
+with the password `change-me`.
 
 ## 4. Load Genome Nexus's data (optional)
 
@@ -483,35 +493,37 @@ because all of it is too large for our test machine.
 The VEP can also add PolyPhen, SIFT and AlphaMissense predictions, with extra data files; see the
 [Genome Nexus VEP repository](https://github.com/genome-nexus/genome-nexus-vep).
 
-## 5. Add users
+## 5. Change or add users (optional)
 
-Each user has to be added in two places: to Dex, which checks their password, and to the portal's
+Each user has to be in two places: in Dex, which checks their password, and in the portal's
 database, which says which studies they can see.
 
-**In Dex**, add an entry under `staticPasswords` in `dex.yaml`, and run
-`docker compose restart dex`. The `hash` is a bcrypt hash of the user's password, which
+**In Dex**, each user is an entry under `staticPasswords` in `dex.yaml`, with a unique `email`,
+`username` and `userID`. The `hash` is a bcrypt hash of the user's password, which
 `mkpasswd -m bcrypt -R 10` makes (on Debian and Ubuntu, `mkpasswd` is in the `whois` package).
-Without `-R 10`, `mkpasswd` uses a lower cost than the 10 that bcrypt normally uses.
+Without `-R 10`, `mkpasswd` uses a lower cost than the 10 that bcrypt normally uses. To change the
+example user's password, replace their `hash`; to add users, add entries. Then run
+`docker compose restart dex`.
 
 **In the portal:** with `authorization=true`, the portal only lets in users listed in its `users`
 table, and shows them only the studies granted to them in its `authorities` table (see
-[User Authorization](/deployment/authorization-and-authentication/User-Authorization.md)). Open a
-ClickHouse shell:
-
-```shell
-docker compose exec cbioportal-database sh -c 'clickhouse-client --user cbio_user --password "$CLICKHOUSE_PASSWORD" --database cbioportal'
-```
-
-and add rows like these, with the same email address as in `dex.yaml`:
+[User Authorization](/deployment/authorization-and-authentication/User-Authorization.md)). Add each
+new user with the command from [step 3](#3-start-the-portal), with their email address as in
+`dex.yaml`. To remove a user, or to take away the example user if you replaced them, run it with
+statements like these instead:
 
 ```sql
-INSERT INTO users (email, name, enabled) VALUES ('jane.doe@example.org', 'Jane Doe', 1);
-INSERT INTO authorities (email, authority) VALUES ('jane.doe@example.org', 'cbioportal:ALL');
+DELETE FROM authorities WHERE email = 'jane.doe@example.org';
+DELETE FROM users WHERE email = 'jane.doe@example.org';
 ```
 
 `cbioportal:ALL` grants every study. To grant a single study, use `cbioportal:` followed by the
 study's ID, such as `cbioportal:acyc_mskcc_2013`. Changes take effect the next time the user logs
-in.
+in: users who are logged in keep their access until they sign out, or until the portal restarts.
+
+Users who log in to Dex but are not in the `users` table end up back on the portal's login page,
+which tells them to contact `cbioportal-access@cbio.mskcc.org`. Set `skin.login.contact_html` in
+`application.properties` to say whom to contact instead.
 
 ## 6. Import an example study (optional)
 
@@ -533,12 +545,13 @@ docker compose exec cbioportal metaImport.py -p /tmp/portalinfo -s /study/acyc_m
 docker compose restart cbioportal
 ```
 
-The import and the restart took about three minutes in our tests. Once you have logged in again:
+The import and the restart took about two minutes in our tests, most of it in `dumpPortalInfo.pl`.
+Once you have logged in again:
 
 - The patient page of `ACYC-MSKCC_000609`
   (`http://localhost:8080/patient?studyId=acyc_mskcc_2013&caseId=ACYC-MSKCC_000609`)
-  lists an FBXW7 R465H mutation and a MYB-NFIB fusion, and that of `ACYC-MSKCC_007097` an IDH1
-  R132H mutation. Pointing at the OncoKB icon next to each shows OncoKB's annotation.
+  lists an FBXW7 R465H mutation, and that of `ACYC-MSKCC_007097` an IDH1 R132H mutation. Both
+  have a MYB-NFIB fusion. Pointing at the OncoKB icon next to each shows OncoKB's annotation.
 - If you have [loaded Genome Nexus's data](#4-load-genome-nexuss-data-optional), mutations also get
   its annotations, such as hotspots. Without the data, query results display "Error loading
   GenomeNexus annotations".
@@ -575,8 +588,12 @@ Instead of Dex, the portal can use your organization's own OpenID Connect or SAM
 [Authenticating Users via SAML](/deployment/authorization-and-authentication/Authenticating-Users-via-SAML.md)
 and, for OpenID Connect,
 [Authenticating and Authorizing Users via Keycloak](/deployment/authorization-and-authentication/Authenticating-and-Authorizing-Users-via-keycloak.md)).
-The portal then has to reach the provider itself, to fetch its configuration and keys and to
-exchange login codes for tokens, which it cannot do from the internal network.
+With OpenID Connect, the portal has to reach the provider itself, to fetch its configuration and
+keys and to exchange login codes for tokens, which it cannot do from the internal network. With
+SAML, the login requests and responses pass through the browser, so the portal only contacts the
+provider if `assertingparty.metadata-uri` is a URL, to fetch the provider's metadata when it starts.
+Download the metadata and point `metadata-uri` at the file (`file:/...`) instead, and the portal
+needs no access to the provider; download it again when the provider changes its certificates.
 
 One way to allow that without giving the portal Internet access is an egress proxy: another nginx
 container, on both networks, whose `stream` configuration reads the hostname that each incoming TLS

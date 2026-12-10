@@ -53,7 +53,7 @@ curl -fsSLO https://raw.githubusercontent.com/knowledgesystems/reVUE-data/refs/h
 **The OncoKB data:** OncoKB needs a license, and its data is not public. Ask the OncoKB team
 (contact@oncokb.org) for the database dumps for `oncokb` and `oncokb-transcript` and for the image
 versions that match them, and save the dumps as `oncokb.sql.gz` and `oncokb_transcript.sql.gz`.
-This guide was tested with version 7.3 of the data, `mskcc/oncokb:6.6.5-no-frontend` and
+This guide uses version 7.3 of the data, `mskcc/oncokb:6.6.5-no-frontend` and
 `oncokb/oncokb-transcript:0.9.4`.
 
 If you are not using OncoKB, delete the `oncokb`, `oncokb-database`, `oncokb-transcript` and
@@ -190,7 +190,7 @@ services:
     image: mongo:7.0
     restart: unless-stopped
     networks: [ internal ]
-    # Without a small cache, MongoDB ran out of memory on macOS (Docker Desktop)
+    # Without a small cache, MongoDB may run out of memory
     command: [ mongod, --wiredTigerCacheSizeGB, "0.5" ]
     volumes:
     - genome-nexus-grch37-mongo-data:/data/db
@@ -466,7 +466,7 @@ docker compose up -d --wait
 
 `--wait` makes the command return once every service has started, and those with health checks are
 healthy. The first start loads the seed data into ClickHouse and the OncoKB data into MySQL, which
-took about a minute in our tests. If it is interrupted while doing that, run
+may take a few minutes. If it is interrupted while doing that, run
 `docker compose down -v` to start again from empty databases. If the command fails,
 `docker compose ps` and `docker compose logs <service>` show what went wrong.
 
@@ -490,7 +490,7 @@ VEP's database takes tens of GB of disk space. These commands load the data into
 services, replacing whatever is there:
 
 ```shell
-# Without a small cache, the importer's MongoDB ran out of memory on macOS (Docker Desktop)
+# Without a small cache, the importer's MongoDB may run out of memory
 docker run --rm --entrypoint bash genomenexus/gn-mongo:1.5 -c 'mongod --wiredTigerCacheSizeGB 0.5 --fork --logpath /tmp/mongod.log >&2 && bash /docker-entrypoint-initdb.d/import_mongo.sh >&2 && mongodump --db annotator --archive' |
   docker compose exec -T genome-nexus-grch37-mongo mongorestore --archive --drop
 curl -fL https://genome-nexus-vep111-data.s3.us-east-1.amazonaws.com/homo_sapiens_core_111_37.sql |
@@ -501,9 +501,9 @@ docker compose restart genome-nexus-grch37
 The first command runs Genome Nexus's importer, `genomenexus/gn-mongo:1.5`, in a container outside
 the project's networks, because it downloads ClinVar from
 `genome-nexus-static-data.s3.us-east-1.amazonaws.com`. The importer loads its data into a MongoDB
-of its own, which `mongodump` then copies into `genome-nexus-grch37-mongo`; this took less than
-three minutes in our tests. The second command downloads the VEP's Ensembl database (11 GB)
-straight into MySQL, which can take hours. The restart clears Genome Nexus's caches.
+of its own, which `mongodump` then copies into `genome-nexus-grch37-mongo`. The second command
+downloads the VEP's Ensembl database (11 GB) straight into MySQL, which can take hours. The restart
+clears Genome Nexus's caches.
 
 The VEP can also add PolyPhen, SIFT and AlphaMissense predictions, with extra data files; see the
 [Genome Nexus VEP repository](https://github.com/genome-nexus/genome-nexus-vep).
@@ -560,7 +560,6 @@ docker compose exec cbioportal metaImport.py -p /tmp/portalinfo -s /study/acyc_m
 docker compose restart cbioportal
 ```
 
-The import and the restart took about two minutes in our tests, most of it in `dumpPortalInfo.pl`.
 Once you have logged in again:
 
 - The patient page of `ACYC-MSKCC_000609`
@@ -570,13 +569,6 @@ Once you have logged in again:
 - If you have [loaded Genome Nexus's data](#4-load-genome-nexuss-data-optional), mutations also get
   its annotations, such as hotspots. Without the data, query results display "Error loading
   GenomeNexus annotations".
-
-ClickHouse limits the size of each query, and a request that names tens of thousands of samples can
-go over that limit: the portal then reports an "SQL exception", and ClickHouse's log says "Max query
-size exceeded". If that happens with larger studies, raise `max_query_size`, `max_ast_elements` and
-`max_expanded_ast_elements` for `cbio_user` in a
-[settings profile](https://clickhouse.com/docs/operations/settings/settings-profiles), for example
-in a file mounted into `/etc/clickhouse-server/users.d/`.
 
 ## 7. Add Genome Nexus for GRCh38 (optional)
 

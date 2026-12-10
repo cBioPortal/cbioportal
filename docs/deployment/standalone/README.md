@@ -61,11 +61,11 @@ If you are not using OncoKB, delete the `oncokb`, `oncokb-database`, `oncokb-tra
 In `application.properties`, delete `oncokb.public_api.url` and add `show.oncokb=false`.
 
 > [!WARNING]
-> Make sure the `study` directory, `VUEs.json`, `oncokb.sql.gz` and `oncokb_transcript.sql.gz` are
-> in place before you start the portal. If a file or directory that `docker-compose.yml` mounts does
-> not exist, Docker creates an empty directory with its name instead, owned by root. For a file,
-> the service that reads it then fails; for `study`, you cannot write to it without `sudo`. Delete
-> that directory before you try again.
+> Make sure the `study` directory, `VUEs.json`, `oncokb.sql.gz`, `oncokb_transcript.sql.gz` and
+> the files of the next step are in place before you start the portal. If a file or directory that
+> `docker-compose.yml` mounts does not exist, Docker creates an empty directory with its name
+> instead, owned by root. For a file, the service that reads it then fails; for `study`, you cannot
+> write to it without `sudo`. Delete that directory before you try again.
 
 ## 2. Create the configuration files
 
@@ -135,6 +135,7 @@ services:
       CLICKHOUSE_PASSWORD: cbio_password
     volumes:
     - clickhouse-data:/var/lib/clickhouse
+    - ./clickhouse.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
     healthcheck:
       # Uses the container's IP, which ClickHouse only listens on once it has created the database
       test: wget -qO- "http://$$(hostname):8123/ping"
@@ -359,6 +360,17 @@ study_download_url=
 
 See the [application.properties reference](/deployment/customization/application.properties-Reference.md)
 for everything else you can set.
+
+`clickhouse.xml`, which keeps ClickHouse from taking memory that the other services need:
+
+```xml
+<clickhouse>
+  <!-- The defaults are 90% of the host's memory, and 5 GB for each cache -->
+  <max_server_memory_usage_to_ram_ratio>0.75</max_server_memory_usage_to_ram_ratio>
+  <mark_cache_size>268435456</mark_cache_size>
+  <index_mark_cache_size>67108864</index_mark_cache_size>
+</clickhouse>
+```
 
 `nginx.conf`:
 

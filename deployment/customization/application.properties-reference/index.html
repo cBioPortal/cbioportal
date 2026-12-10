@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="turbo-cache-control" content="no-cache" data-turbo-track="reload" data-track-token="4.6.0.850252799166">
+    <meta name="turbo-cache-control" content="no-cache" data-turbo-track="reload" data-track-token="4.6.0.850255588765">
 
     <!-- See retype.com -->
     <meta name="generator" content="Retype 4.6.0">
@@ -47,12 +47,12 @@
     <script data-cfasync="false">(function(){var cl=document.documentElement.classList,ls=localStorage.getItem("retype_scheme"),hd=cl.contains("dark"),hl=cl.contains("light"),wm=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;if(ls==="dark"||(!ls&&wm&&!hd&&!hl)){cl.remove("light");cl.add("dark")}else if(ls==="light"||(!ls&&!wm&&!hd&&!hl)){cl.remove("dark");cl.add("light")}})();</script>
 
     <link id="retype-favicon" rel="icon" href="../../../images/cbio-logo.png" />
-    <link href="../../../resources/css/retype.css?v=4.6.0.850252799166" rel="stylesheet">
+    <link href="../../../resources/css/retype.css?v=4.6.0.850255588765" rel="stylesheet">
 
-    <script data-cfasync="false" src="../../../resources/js/config.js?v=4.6.0.850252799166" data-turbo-eval="false" defer></script>
+    <script data-cfasync="false" src="../../../resources/js/config.js?v=4.6.0.850255588765" data-turbo-eval="false" defer></script>
     <script data-cfasync="false" src="../../../resources/js/retype.js?v=4.6.0" data-turbo-eval="false" defer></script>
-    <script id="lunr-js" data-cfasync="false" src="../../../resources/js/lunr.js?v=4.6.0.850252799166" data-turbo-eval="false" defer></script>
-    <script id="prism-js" data-cfasync="false" src="../../../resources/js/prism.js?v=4.6.0.850252799166" defer></script>
+    <script id="lunr-js" data-cfasync="false" src="../../../resources/js/lunr.js?v=4.6.0.850255588765" data-turbo-eval="false" defer></script>
+    <script id="prism-js" data-cfasync="false" src="../../../resources/js/prism.js?v=4.6.0.850255588765" defer></script>
     <link href="../../../resources/css/katex.css?v=4.6.0" rel="stylesheet">
     <script id="katex-js" data-cfasync="false" src="../../../resources/js/katex.js?v=4.6.0" defer></script>
 
@@ -622,6 +622,17 @@ instance. To enable the viewer, configure its URL:</p>
 <pre translate="no" class="language-properties"><code v-pre class="language-properties">wsi.tile_server.url=https://cbioportal.example.org/wsi</code></pre>
 </doc-codeblock></div>
 <p>If this property is unset, the viewer is hidden.</p>
+<p>To show an image-use notice at the top of the viewer&#x27;s Details sidebar, set
+<code translate="no" v-pre>wsi.image_notice</code>. The first sentence is shown in bold. Users can dismiss the
+notice; the dismissal is remembered in their browser until the text changes.</p>
+<div id="whole-slide-image-viewer-code-2" class="codeblock-wrapper"><doc-codeblock>
+<pre translate="no" class="language-properties"><code v-pre class="language-properties">wsi.image_notice=Pathology images are for research use only. Please contact the Department of Pathology before using them in a publication.</code></pre>
+</doc-codeblock></div>
+<p>If this property is unset, no notice is shown.</p>
+<p><code translate="no" v-pre>application.properties</code> is read as ISO-8859-1, so write any other character
+as a <code translate="no" v-pre>\uXXXX</code> escape: <code translate="no" v-pre>\u2014</code> for an em dash, <code translate="no" v-pre>\u201c</code> and <code translate="no" v-pre>\u201d</code> for
+curly quotes. To choose where the bold lead ends, for example when it ends in
+a single letter (&quot;Cohort A.&quot;), put a blank line (<code translate="no" v-pre>\n\n</code>) after it.</p>
 <p>The study&#x27;s clinical files can also carry six slide-count attributes, which
 the Study View shows: <code translate="no" v-pre>WSI_{SAMPLE,PATIENT}_SLIDE_COUNT</code> and the part- and
 block-matched <code translate="no" v-pre>WSI_{SAMPLE,PATIENT}_{PART,BLOCK}_MATCHED_SLIDE_COUNT</code>

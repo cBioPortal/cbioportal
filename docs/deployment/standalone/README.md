@@ -677,3 +677,6 @@ Users can also send data out deliberately: "Jupyter Notebook" in the Oncoprint's
 sends the query's mutations to `cbio-jupyter.netlify.app`. Hide the Tutorials and News tabs with
 `skin.show_tutorials_tab=false` and `skin.show_news_tab=false`. Other links to outside pages, such
 as the other tabs in the header, only matter if users click them.
+
+A `Content-Security-Policy` header from nginx, such as `connect-src 'self'`, can make browsers
+refuse many of these requests regardless of this list, but may also break parts of the portal.

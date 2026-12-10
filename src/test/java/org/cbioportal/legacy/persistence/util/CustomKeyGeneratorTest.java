@@ -3,6 +3,8 @@ package org.cbioportal.legacy.persistence.util;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
+import java.util.Map;
+import org.cbioportal.legacy.model.AlterationFilter;
 import org.cbioportal.legacy.persistence.CacheEnabledConfig;
 import org.cbioportal.legacy.persistence.StudyRepository;
 import org.junit.Assert;
@@ -63,5 +65,18 @@ public class CustomKeyGeneratorTest {
     expected.append(CustomKeyGenerator.CACHE_KEY_PARAM_DELIMITER);
     expected.append("\"two\"");
     Assert.assertEquals(expected.toString(), (String) hello);
+  }
+
+  @Test
+  public void testGenerateDistinguishesDriverTierSelections() throws Exception {
+    Method functionToPass = this.getClass().getMethod("testGenerateCacheSuccessNoParams");
+    AlterationFilter allTiers = new AlterationFilter();
+    allTiers.setTiersBooleanMap(Map.of("Tier 1", true, "Tier 2", true));
+    AlterationFilter tierOneOnly = new AlterationFilter();
+    tierOneOnly.setTiersBooleanMap(Map.of("Tier 1", true, "Tier 2", false));
+
+    Assert.assertNotEquals(
+        customKeyGenerator.generate(this, functionToPass, allTiers),
+        customKeyGenerator.generate(this, functionToPass, tierOneOnly));
   }
 }

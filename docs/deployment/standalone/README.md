@@ -2,9 +2,10 @@
 
 Some cBioPortal instances have to run without any connection to outside services, for example
 because they hold sensitive data. This guide sets up cBioPortal v7 with Docker Compose so that none
-of its containers can reach the Internet. Users log in through [Dex](https://dexidp.io/), which runs
-next to the portal and keeps its own list of users and passwords. The annotation services that the
-portal normally calls on the Internet, OncoKB and Genome Nexus, run next to it as well.
+of its containers, except the nginx server that serves it, can reach the Internet. Users log in
+through [Dex](https://dexidp.io/), which runs next to the portal and keeps its own list of users
+and passwords. The annotation services that the portal normally calls on the Internet, OncoKB and
+Genome Nexus, run next to it as well.
 
 This guide replaces the [v6 version](/legacy/deployment/standalone/README.md). It builds on
 [Deploy with Docker](/deployment/docker/README.md), which is worth reading first. Like that guide,

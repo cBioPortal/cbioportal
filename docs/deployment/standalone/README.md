@@ -126,7 +126,7 @@ services:
     image: clickhouse/clickhouse-server:25.8
     restart: unless-stopped
     networks: [ internal ]
-    # Only reachable from inside this project, so the password need not be secret
+    # Not reachable from outside the Docker host, so the password need not be secret
     environment:
       CLICKHOUSE_DB: cbioportal
       CLICKHOUSE_USER: cbio_user
@@ -325,8 +325,8 @@ OncoKB uses `oncokb_transcript.token` to log in to `oncokb-transcript`. The toke
 [OncoKB's example deployment](https://github.com/oncokb/oncokb/blob/master/docker-compose.yml): it is
 an administrator's token that never expires, signed with the default secret built into the
 `oncokb/oncokb-transcript` image, so `oncokb-transcript` accepts it without any configuration.
-Anyone who knows that public secret can make such tokens, which is acceptable here because only the
-services on the internal network can reach `oncokb-transcript`.
+Anyone who knows that public secret can make such tokens, which is acceptable here because
+`oncokb-transcript` is not reachable from outside the Docker host.
 
 `application.properties`:
 
@@ -630,8 +630,8 @@ the proxy cannot see the traffic.
 Before anyone else can reach the portal, change the example user's password or replace the user
 as described in [Change or add users](#change-or-add-users), and replace the client secret
 `change-me` with the same random string in both `dex.yaml` and `application.properties`. The
-database passwords in `docker-compose.yml` need not be secret, because only the services on the
-internal network can reach the databases.
+database passwords in `docker-compose.yml` need not be secret, because the databases are not
+reachable from outside the Docker host.
 
 ### Use HTTPS
 

@@ -109,9 +109,8 @@ public class GetCancerStudyMetadataUseCase {
     List<CancerStudyMetadata> cancerStudyMetaData =
         switch (projectionType) {
           case DETAILED -> studyRepository.getCancerStudiesMetadata(sortAndSearchCriteria);
-          case SUMMARY, META ->
+          case ID, SUMMARY, META ->
               studyRepository.getCancerStudiesMetadataSummary(sortAndSearchCriteria);
-          default -> Collections.emptyList();
         };
 
     if (projectionType == ProjectionType.META || projectionType == ProjectionType.ID) {

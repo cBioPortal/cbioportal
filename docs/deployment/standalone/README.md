@@ -77,6 +77,7 @@ services:
     depends_on:
       cbioportal: { condition: service_healthy, restart: true }
       dex: { condition: service_started, restart: true }
+      genome-nexus-grch37: { condition: service_started, restart: true }
   # The web application and the import tools (metaImport.py etc.)
   cbioportal:
     image: cbioportal/cbioportal:7.2.9
@@ -384,11 +385,13 @@ for everything else you can set.
 map $request_uri $genome_nexus_path {
   ~^(/proxy)?/genome-nexus/grch3[78](?<rest>/.*)$ $rest;
 }
+# Lets proxy_pass below use $genome_nexus_path without looking up Genome Nexus for each request
+upstream genome-nexus-grch37 {
+  server genome-nexus-grch37:8888;
+}
 
 server {
   listen 80;
-  # Docker's DNS server, for looking up Genome Nexus when each request comes in (so nginx starts without it)
-  resolver 127.0.0.11 valid=10s;
 
   location / {
     proxy_pass http://cbioportal:8080;
@@ -406,7 +409,7 @@ server {
   }
 
   location ~ ^(/proxy)?/genome-nexus/grch37/ {
-    proxy_pass http://genome-nexus-grch37:8888$genome_nexus_path;
+    proxy_pass http://genome-nexus-grch37$genome_nexus_path;
   }
 
   # GRCh38 is not set up; see "Add Genome Nexus for GRCh38" in the guide
@@ -419,8 +422,7 @@ server {
 The browser calls Genome Nexus directly for most of what the mutation tables and the Mutations tab
 show, at the `genomenexus.url` and `genomenexus.url.grch38` paths on the portal's own address. Some
 parts of the frontend use those paths as they are and others put `/proxy` in front of them, so
-nginx answers both. It looks up `genome-nexus-grch37` as each request comes in, so that it starts
-even while Genome Nexus is down, and it answers requests for GRCh38 with an error until you
+nginx answers both. It answers requests for GRCh38 with an error until you
 [add GRCh38](#add-genome-nexus-for-grch38). OncoKB calls `genome-nexus-grch37` directly.
 
 `dex.yaml`:
@@ -590,8 +592,9 @@ For studies with `reference_genome: hg38`, add Genome Nexus for GRCh38 alongside
    `https://genome-nexus-vep112-data.s3.us-east-1.amazonaws.com/homo_sapiens_core_112_38.sql.zip`
    (2.9 GB), which has to be unzipped before it is passed to `mysql`.
 3. Add `-Dgenome_nexus.grch38.url=http://genome-nexus-grch38:8888` to the `JAVA_OPTS` of `oncokb`.
-4. In `nginx.conf`, replace `return 503;` for GRCh38 with
-   `proxy_pass http://genome-nexus-grch38:8888$genome_nexus_path;`.
+4. In `nginx.conf`, add an `upstream genome-nexus-grch38` block like the one for GRCh37, and
+   replace `return 503;` for GRCh38 with `proxy_pass http://genome-nexus-grch38$genome_nexus_path;`.
+   In `docker-compose.yml`, add `genome-nexus-grch38` to the `depends_on` of `nginx`.
 
 `genomenexus.url.grch38` in `application.properties` already points at `/genome-nexus/grch38`.
 

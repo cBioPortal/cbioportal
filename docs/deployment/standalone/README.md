@@ -694,6 +694,7 @@ remain:
 |---|---|---|
 | `mygene.info`, `rest.uniprot.org` | Mutations tab | The gene's UniProt ID is missing above the mutation diagram |
 | `www.ebi.ac.uk` | Mutations tab, once Genome Nexus has its data | The mutation diagram has no protein features (such as topology) from UniProt |
+| `grch37.rest.ensembl.org`, `rest.ensembl.org` | The Exon track of the mutation diagram, which is off by default | The exons' links to the IGV web app do not include their positions |
 | `g2s.genomenexus.org`, `alphafold.ebi.ac.uk`, `models.rcsb.org`, `files.rcsb.org` | "View 3D Structure" on the Mutations tab | No protein structures to show |
 | `igv.org`, `s3.amazonaws.com` | Patient pages and the CN Segments tab, for the genome browser | The genome browser cannot load the reference genome |
 | `api.digitalslidearchive.org` | Patient pages, for patient IDs containing `TCGA` | No Tissue Image tab. The request includes the patient ID |

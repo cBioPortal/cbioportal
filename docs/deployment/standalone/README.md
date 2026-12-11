@@ -11,6 +11,17 @@ This guide replaces the [v6 version](/legacy/deployment/standalone/README.md). I
 it uses the `cbioportal/cbioportal` image, which contains both the web application and the data
 import tools.
 
+## Overview
+
+The portal and the services it uses run in Docker containers on a network with no route to the
+outside world. Only `nginx` is also on an ordinary network, so that it can serve the portal at
+`http://localhost:8080/`. The host needs:
+
+| | Memory | Disk space |
+|---|---|---|
+| Initial setup | 16 GB: the services may use about 11 GB with a single user, and their limits allow about 14 GB | 6 GB |
+| [Genome Nexus's data](#load-genome-nexuss-data) | | 15 GB more, and 11 GB more while you load it |
+
 ## Initial setup
 
 ### 1. Download files
@@ -51,8 +62,8 @@ In `application.properties`, delete `oncokb.public_api.url` and add `show.oncokb
 `docker-compose.yml`:
 
 ```yaml
-# Only nginx is also on an ordinary network; the others cannot reach anything outside the internal
-# one. With Genome Nexus's data, the services may need up to about 14 GB of memory
+# Only nginx is also on an ordinary network; the other services cannot reach anything outside the
+# internal one
 services:
   # Serves the portal, Dex's login pages and Genome Nexus over plain HTTP, at http://localhost:8080/
   nginx:
@@ -478,9 +489,8 @@ with the password `change-me`.
 
 ### Load Genome Nexus's data
 
-Until you do this, Genome Nexus has empty databases and cannot annotate anything. With it, the
-VEP's database takes tens of GB of disk space. These commands load the data into the running
-services, replacing whatever is there:
+Until you do this, Genome Nexus has empty databases and cannot annotate anything. These commands
+load the data into the running services, replacing whatever is there:
 
 ```shell
 # Without a small cache, the importer's MongoDB may run out of memory

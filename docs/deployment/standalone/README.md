@@ -15,12 +15,13 @@ import tools.
 
 The portal and the services it uses run in Docker containers on a network with no route to the
 outside world. Only `nginx` is also on an ordinary network, so that it can serve the portal at
-`http://localhost:8080/`. The host needs:
+`http://localhost:8080/`. The services need:
 
-| | Memory | Disk space |
-|---|---|---|
-| Initial setup | 16 GB: the services may use about 9 GB with a single user, and their limits allow about 13 GB | 6 GB |
-| [Genome Nexus's data](#load-genome-nexuss-data) | | 15 GB more, and 11 GB more while you load it |
+- **Memory:** about 9 GB with a single user, including Genome Nexus with its data. With more use
+  they may grow to about 13 GB, which is what the Java heaps and database caches set in
+  `docker-compose.yml` allow.
+- **Disk space:** 6 GB for the images and the initial databases.
+  [Genome Nexus's data](#load-genome-nexuss-data) takes 15 GB more, plus 11 GB while you load it.
 
 ## Initial setup
 

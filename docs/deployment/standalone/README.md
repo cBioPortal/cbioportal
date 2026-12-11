@@ -164,7 +164,6 @@ services:
       SERVER_PORT: 8888
       MONGODB_URI: mongodb://genome-nexus-grch37-mongo:27017/annotator
       VEP_URL: http://genome-nexus-grch37-vep:8080/vep/human/hgvs/VARIANT
-      VEP_STATIC: "true"
       REVUE_URL: http://genome-nexus-vues/VUEs.json
       # The image starts java directly, so it ignores JAVA_OPTS; with its data, it needs 3 GB
       JDK_JAVA_OPTIONS: -Xmx3g -XX:+UseShenandoahGC

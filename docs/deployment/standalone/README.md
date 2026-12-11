@@ -220,7 +220,7 @@ services:
       MYSQL_DATABASE: homo_sapiens_core_111_37
     volumes:
     - genome-nexus-grch37-vep-data:/var/lib/mysql
-  # Serves the list of variants that Genome Nexus annotates differently from VEP (reVUE)
+  # Serves the list of variants that Genome Nexus annotates differently from the VEP (reVUE)
   genome-nexus-vues:
     image: nginx:1.30-alpine
     restart: unless-stopped

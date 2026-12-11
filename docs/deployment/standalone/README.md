@@ -397,14 +397,14 @@ upstream genome-nexus-grch37 {
 
 server {
   listen 80;
+  # Some queries are slow, and some requests are large
+  proxy_read_timeout 20m;
+  client_max_body_size 0;
 
   location / {
     proxy_pass http://cbioportal:8080;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    # Some queries are slow, and some requests are large
-    proxy_read_timeout 20m;
-    client_max_body_size 0;
   }
 
   # Dex's login pages

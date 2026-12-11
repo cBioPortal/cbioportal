@@ -575,8 +575,7 @@ Once you have logged in again:
   lists an FBXW7 R465H mutation, and that of `ACYC-MSKCC_007097` an IDH1 R132H mutation. Both
   have a MYB-NFIB fusion. Pointing at the OncoKB icon next to each shows OncoKB's annotation.
 - If you have [loaded Genome Nexus's data](#load-genome-nexuss-data), mutations also get
-  its annotations, such as hotspots. Without the data, query results display "Error loading
-  GenomeNexus annotations".
+  its annotations, such as hotspots. Without the data, they simply have none.
 
 ### Add Genome Nexus for GRCh38
 

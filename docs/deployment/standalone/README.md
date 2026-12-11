@@ -341,8 +341,9 @@ genomenexus.url.grch38=/genome-nexus/grch38
 
 # Keep browsers from contacting services outside the network
 show.civic=false
-show.ndex=false
 study_download_url=
+# The Pathways tab sends the query's genes to NDEx, even with show.ndex=false
+disabled_tabs=pathways
 ```
 
 See the [application.properties reference](/deployment/customization/application.properties-Reference.md)
@@ -655,10 +656,15 @@ with an `UnknownHostException` in the service's log:
 
 ### Requests from users' browsers
 
-The portal's frontend runs in the browser, which may contact outside services even though the
-servers cannot. Users' browsers need to reach `cdnjs.cloudflare.com`, which serves some of the
-icons on the portal's pages. `show.civic`, `show.ndex` and `study_download_url` in
-`application.properties` turn off three other services. These remain:
+The portal's frontend runs in users' browsers, which may contact outside hosts even though the
+servers cannot.
+
+**Requests that the portal makes itself**, by fetching data, loading files or showing outside pages
+inside its own: users' browsers need to reach `cdnjs.cloudflare.com`, which serves some of the
+icons on the portal's pages. `show.civic` and `study_download_url` in `application.properties`
+turn off CIViC and the Datahub. `disabled_tabs=pathways` hides the Pathways tab, which sends the
+query's genes to NDEx, and with it PathwayMapper; a link straight to the tab still opens it. These
+remain:
 
 | Host | When | What happens if the browser cannot reach it |
 |---|---|---|
@@ -671,12 +677,12 @@ icons on the portal's pages. `show.civic`, `show.ndex` and `study_download_url` 
 | `eutils.ncbi.nlm.nih.gov` | Lists of references, such as in OncoKB's annotations | Only the PubMed IDs of the references are shown, not their titles |
 | `frontend.cbioportal.org` | Downloading a chart as PDF | The PDF does not embed its font |
 | `docs.google.com` | Opening a PDF in a study's or patient's resources | The PDF is not shown. Google receives the PDF's address |
-| `docs.cbioportal.org`, `www.googletagmanager.com` | The Tutorials and News tabs in the header, and the OQL help page | The pages do not load |
-
-Users can also send data out deliberately: "Jupyter Notebook" in the Oncoprint's download menu
-sends the query's mutations to `cbio-jupyter.netlify.app`. Hide the Tutorials and News tabs with
-`skin.show_tutorials_tab=false` and `skin.show_news_tab=false`. Other links to outside pages, such
-as the other tabs in the header, only matter if users click them.
 
 A `Content-Security-Policy` header from nginx, such as `connect-src 'self'`, can make browsers
 refuse many of these requests regardless of this list, but may also break parts of the portal.
+
+**Links to outside pages** only matter if users follow them: for example the Web API, R/MATLAB,
+Tutorials, FAQ, News and About entries in the header, which the `skin.show_*_tab` properties hide,
+the help for the query language, and the links to OncoKB, ClinVar and other databases in the
+mutation tables. One link also sends data: "Jupyter Notebook" in the Oncoprint's download menu
+opens `cbio-jupyter.netlify.app` and sends it the query's mutations.

@@ -483,7 +483,7 @@ The portal only lets in users listed in its `users` table, so add the example us
 them every study:
 
 ```shell
-docker compose exec -T cbioportal-database sh -c 'clickhouse-client --user cbio_user --password "$CLICKHOUSE_PASSWORD" --database cbioportal' <<'EOF'
+docker compose exec -T cbioportal-database sh -c 'clickhouse client --user cbio_user --password "$CLICKHOUSE_PASSWORD" --database cbioportal' <<'EOF'
 INSERT INTO users (email, name, enabled) VALUES ('jane.doe@example.org', 'Jane Doe', 1);
 INSERT INTO authorities (email, authority) VALUES ('jane.doe@example.org', 'cbioportal:ALL');
 EOF

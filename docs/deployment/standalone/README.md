@@ -178,7 +178,7 @@ services:
       VEP_URL: http://genome-nexus-grch37-vep:8080/vep/human/hgvs/VARIANT
       REVUE_URL: http://genome-nexus-vues/VUEs.json
       # The image starts java directly, so it ignores JAVA_OPTS; with its data, it needs 3 GB
-      JDK_JAVA_OPTIONS: -Xmx3g -XX:+UseShenandoahGC
+      JAVA_TOOL_OPTIONS: -Xmx3g -XX:+UseShenandoahGC
     depends_on:
       genome-nexus-grch37-mongo: { condition: service_started }
       genome-nexus-grch37-vep: { condition: service_started }
@@ -202,7 +202,7 @@ services:
       MYSQL_PORT: 3306
       MYSQL_USER: root
       MYSQL_PASSWORD: vep
-      JDK_JAVA_OPTIONS: -Xmx512m
+      JAVA_TOOL_OPTIONS: -Xmx512m
     depends_on:
       genome-nexus-grch37-vep-mysql: { condition: service_started }
   genome-nexus-grch37-vep-mysql:

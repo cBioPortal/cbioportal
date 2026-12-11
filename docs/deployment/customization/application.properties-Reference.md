@@ -604,7 +604,7 @@ oncoprint.custom_driver_annotation.tiers.menu_description=Custom driver tiers
 
 **Automatic selection of OncoKB, hotspots and custom annotations**
 
-OncoKB and Hotspots are by default automatically selected as annotation source, if `show.oncokb` and `show.hotspots` are set to `true`. To add automatic selection of custom driver or custom driver tiers annotations, set the respective property to `true`. Default is `false`.
+OncoKB and Hotspots are by default automatically selected as annotation source, if `show.oncokb` and `show.hotspot` are set to `true`. To add automatic selection of custom driver or custom driver tiers annotations, set the respective property to `true`. Default is `false`.
 
 ```
 oncoprint.custom_driver_annotation.binary.default=true|false
@@ -685,14 +685,14 @@ This gene set will add the following in the query box:
 
 cBioPortal is supported on the backend with Ehcache or Redis. These caches are configurable from within application.properties through the following properties.
 
-The cache type is set using `persistence.cache_type`. Valid values are `no-cache`, `redis` (redis), `ehache-heap` (ehcache heap-only), `ehache-disk` (ehcache disk-only), and `ehache-hybrid` (ehcache disk + heap). By default, `persistence.cache_type` is set to `no-cache` which disables the cache. When the cache is disabled, no responses will be stored in the cache.
+The cache type is set using `persistence.cache_type`. Valid values are `no-cache`, `redis` (redis), `ehcache-heap` (ehcache heap-only), `ehcache-disk` (ehcache disk-only), and `ehcache-hybrid` (ehcache disk + heap). By default, `persistence.cache_type` is set to `no-cache` which disables the cache. When the cache is disabled, no responses will be stored in the cache.
 
 :warning: the 'redis' caching option will likely cause a conflict when installing the portal in a Tomcat installation which uses redisson for session management. If you plan to deploy cbioportal to such a system, avoid the 'redis' caching option for `persistence.cache_type` and be sure to build cbioportal.war with the maven option `-Dexclude-redisson` (see [Building with Maven](/legacy/deployment/deploy-without-docker/Build-from-Source.md#building-with-maven)).
 
 > ⚠️ **Legacy (pre-v7):** This note describes a standalone-Tomcat WAR deployment. v7 ships an executable jar (`<packaging>jar</packaging>`) and no longer defines the `-Dexclude-redisson` build flag, so this workaround does not apply to a v7 Docker deployment. Left here pending confirmation of the equivalent v7 guidance.
 
 ```
-persistence.cache_type=[no-cache or ehache-heap or ehcache-disk or ehcache-hybrid or redis]
+persistence.cache_type=[no-cache or ehcache-heap or ehcache-disk or ehcache-hybrid or redis]
 ```
 
 Logged metrics and additional information such as cache size and cached keys are available through an optional endpoint. The optional endpoint is turned off by default but can be turned on by setting `cache.statistics_endpoint_enabled` to true.
@@ -753,7 +753,7 @@ For more information on Redis, refer to the official documentation [here](https:
 
 ### Ehcache
 
-To cache with Ehcache set `persistence.cache_type` to `ehache-heap` (ehcache heap-only), `ehache-disk` (ehcache disk-only), or `ehache-hybrid` (ehcache disk + heap).
+To cache with Ehcache set `persistence.cache_type` to `ehcache-heap` (ehcache heap-only), `ehcache-disk` (ehcache disk-only), or `ehcache-hybrid` (ehcache disk + heap).
 
 Ehcache initializes caches using a template found in an Ehcache xml configuration file. When caching is enabled, set `ehcache.xml_configuration` to the name of the Ehcache xml configuration file. The default provided is `ehcache.xml`; to change the cache template, directly edit this file. Alternatively, you can create your own Ehcache xml configuration file, place it under `/persistence/persistence-api/src/main/resources/` and set `ehcache.xml_configuration` to `/[Ehcache xml configuration filename]`.
 

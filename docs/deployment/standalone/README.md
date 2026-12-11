@@ -21,7 +21,7 @@ outside world. Only `nginx` is also on an ordinary network, so that it can serve
 - **Memory:** about 9 GB with a single user, including Genome Nexus with its data. With more use
   they may grow to about 13 GB, which is what the Java heaps and database caches set in
   `docker-compose.yml` allow.
-- **Disk space:** 6 GB for the images and the initial databases.
+- **Disk space:** 13 GB for the images and the initial databases.
   [Genome Nexus's data](#load-genome-nexuss-data) takes 15 GB more, plus 11 GB while you load it.
 
 ## Initial setup

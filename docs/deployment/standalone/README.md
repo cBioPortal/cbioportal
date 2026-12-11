@@ -209,8 +209,9 @@ services:
     image: mysql:8.0
     restart: unless-stopped
     networks: [ internal ]
-    # The VEP cannot log in with MySQL 8's default authentication over an unencrypted connection
-    command: [ --max-allowed-packet=1G, --default-authentication-plugin=mysql_native_password ]
+    # The VEP cannot log in with MySQL 8's default authentication over an unencrypted connection.
+    # Binary logs, which only replication needs, would take 8 GB more as the Ensembl database loads
+    command: [ --max-allowed-packet=1G, --default-authentication-plugin=mysql_native_password, --skip-log-bin ]
     environment:
       MYSQL_ROOT_PASSWORD: vep
       MYSQL_DATABASE: homo_sapiens_core_111_37

@@ -19,7 +19,7 @@ outside world. Only `nginx` is also on an ordinary network, so that it can serve
 
 | | Memory | Disk space |
 |---|---|---|
-| Initial setup | 16 GB: the services may use about 11 GB with a single user, and their limits allow about 14 GB | 6 GB |
+| Initial setup | 16 GB: the services may use about 9 GB with a single user, and their limits allow about 13 GB | 6 GB |
 | [Genome Nexus's data](#load-genome-nexuss-data) | | 15 GB more, and 11 GB more while you load it |
 
 ## Initial setup
@@ -177,8 +177,8 @@ services:
       MONGODB_URI: mongodb://genome-nexus-grch37-mongo:27017/annotator
       VEP_URL: http://genome-nexus-grch37-vep:8080/vep/human/hgvs/VARIANT
       REVUE_URL: http://genome-nexus-vues/VUEs.json
-      # The image starts java directly, so it ignores JAVA_OPTS; with its data, it needs 3 GB
-      JAVA_TOOL_OPTIONS: -Xmx3g -XX:+UseShenandoahGC
+      # The image starts java directly, so it ignores JAVA_OPTS; with 1 GB, it runs out at startup
+      JAVA_TOOL_OPTIONS: -Xmx2g -XX:+UseShenandoahGC
     depends_on:
       genome-nexus-grch37-mongo: { condition: service_started }
       genome-nexus-grch37-vep: { condition: service_started }

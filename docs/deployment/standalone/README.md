@@ -586,7 +586,7 @@ Once you have logged in again:
 For studies with `reference_genome: hg38`, add Genome Nexus for GRCh38 alongside the GRCh37 one:
 
 1. In `docker-compose.yml`, copy the four `genome-nexus-grch37...` services and their two volumes,
-   with `grch38` instead of `grch37` everywhere in their names. Then change the VEP's image to
+   with `grch38` instead of `grch37` everywhere in the copies. Then change the VEP's image to
    `genomenexus/gn-vep:112-3.1.1` and its database's `MYSQL_DATABASE` to
    `homo_sapiens_core_112_38`.
 2. Load the data with the commands of [Load Genome Nexus's data](#load-genome-nexuss-data), with

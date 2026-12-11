@@ -120,9 +120,10 @@ services:
     depends_on:
       cbioportal-database: { condition: service_healthy }
       cbioportal-session: { condition: service_healthy }
-  # ClickHouse, the portal's database
+  # ClickHouse, the portal's database. 25.8 is the version of the ClickHouse client in the
+  # cbioportal image, which loads the schema and imports studies
   cbioportal-database:
-    image: clickhouse/clickhouse-server:24.10
+    image: clickhouse/clickhouse-server:25.8
     restart: unless-stopped
     networks: [ internal ]
     # Only reachable from inside this project, so the password need not be secret

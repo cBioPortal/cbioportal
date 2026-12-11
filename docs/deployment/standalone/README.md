@@ -211,8 +211,8 @@ services:
     networks: [ internal ]
     volumes:
     - ./VUEs.json:/usr/share/nginx/html/VUEs.json:ro
-  # A local OncoKB, which the portal uses instead of the public one. The token below is the one
-  # from OncoKB's example deployment (https://github.com/oncokb/oncokb/blob/master/docker-compose.yml)
+  # A local OncoKB, which the portal uses instead of the public one. The oncokb_transcript.token below
+  # is signed with oncokb-transcript's default secret; see the note after this file
   oncokb:
     image: mskcc/oncokb:6.6.5-no-frontend
     restart: unless-stopped
@@ -304,6 +304,13 @@ The `oncokb` service is configured through `JAVA_OPTS` rather than plain environ
 because it reads most of its settings only from Java system properties. The browser never talks to
 OncoKB directly: it sends its OncoKB requests to the portal, which forwards them to
 `oncokb.public_api.url`, so no OncoKB token is needed.
+
+OncoKB uses `oncokb_transcript.token` to log in to `oncokb-transcript`. The token comes from
+[OncoKB's example deployment](https://github.com/oncokb/oncokb/blob/master/docker-compose.yml): it is
+an administrator's token that never expires, signed with the default secret built into the
+`oncokb/oncokb-transcript` image, so `oncokb-transcript` accepts it without any configuration.
+Anyone who knows that public secret can make such tokens, which is acceptable here because only the
+services on the internal network can reach `oncokb-transcript`.
 
 `application.properties`:
 

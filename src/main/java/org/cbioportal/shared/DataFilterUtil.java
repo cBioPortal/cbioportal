@@ -19,10 +19,10 @@ public abstract class DataFilterUtil {
       return filters;
     }
 
-    boolean hasNumericalValue = false;
     List<T> mergedDataFilters = new ArrayList<>();
 
     for (T filter : filters) {
+      boolean hasNumericalValue = false;
       List<DataFilterValue> mergedValues = new ArrayList<>();
       List<DataFilterValue> nonNumericalValues = new ArrayList<>();
 

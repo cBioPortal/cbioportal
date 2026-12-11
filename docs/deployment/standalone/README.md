@@ -605,7 +605,8 @@ For studies with `reference_genome: hg38`, add Genome Nexus for GRCh38 alongside
 ### Use your own identity provider
 
 Instead of Dex, the portal can use your organization's own OpenID Connect or SAML provider (see
-[Authenticating Users via SAML](/deployment/authorization-and-authentication/Authenticating-Users-via-SAML.md)
+[Authenticating Users via SAML](/deployment/authorization-and-authentication/Authenticating-Users-via-SAML.md),
+the SAML settings in the [security properties reference](/deployment/customization/security.properties-Reference.md#saml-configuration)
 and, for OpenID Connect,
 [Authenticating and Authorizing Users via Keycloak](/deployment/authorization-and-authentication/Authenticating-and-Authorizing-Users-via-keycloak.md)).
 With OpenID Connect, the portal has to reach the provider itself, to fetch its configuration and

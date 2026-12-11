@@ -20,7 +20,7 @@ outside world. Only `nginx` is also on an ordinary network, so that it can serve
 
 - **Memory:** about 9 GB with a single user, including Genome Nexus with its data. With more use
   they may grow to about 13 GB, which is what the Java heaps and database caches set in
-  `docker-compose.yml` allow.
+  `docker-compose.yml` allow. While it imports studies, ClickHouse can use up to 4 GB more.
 - **Disk space:** 13 GB for the images and the initial databases.
   [Genome Nexus's data](#load-genome-nexuss-data) takes 15 GB more, plus 11 GB while you load it.
 
@@ -375,8 +375,9 @@ for everything else you can set.
 
 ```xml
 <clickhouse>
-  <!-- The defaults are 90% of the host's memory, and 5 GB for each cache -->
-  <max_server_memory_usage_to_ram_ratio>0.75</max_server_memory_usage_to_ram_ratio>
+  <!-- The defaults are 90% of the host's memory, and 5 GB for each cache. Importing large
+       studies may need more than 4 GB -->
+  <max_server_memory_usage>4294967296</max_server_memory_usage>
   <mark_cache_size>268435456</mark_cache_size>
   <index_mark_cache_size>67108864</index_mark_cache_size>
 </clickhouse>

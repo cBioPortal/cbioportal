@@ -270,6 +270,25 @@ class ColumnStoreStudyControllerTest {
   }
 
   // --------------------------------------------------------------------------
+  // ID projection
+  // --------------------------------------------------------------------------
+
+  /** The ID projection must return every study, with only its id and read permission set. */
+  @Test
+  void getAllStudies_idProjection_returnsOnlyStudyIdAndReadPermission() {
+    ResponseEntity<List<CancerStudyMetadataDTO>> response =
+        controller.getAllStudies(null, ProjectionType.ID, null, null, null, Direction.ASC);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    List<CancerStudyMetadataDTO> body = response.getBody();
+    assertThat(body).hasSize(TOTAL_STUDIES);
+    assertThat(body.getFirst().studyId()).isEqualTo("study-0");
+    assertThat(body.getFirst().readPermission()).isTrue();
+    assertThat(body.getFirst().name()).isNull();
+    assertThat(body.getFirst().publicStudy()).isNull();
+  }
+
+  // --------------------------------------------------------------------------
   // First page
   // --------------------------------------------------------------------------
 

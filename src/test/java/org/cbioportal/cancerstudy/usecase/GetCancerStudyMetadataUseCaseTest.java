@@ -53,10 +53,15 @@ public class GetCancerStudyMetadataUseCaseTest {
   }
 
   @Test
-  public void testExecuteWithProjectionTypeDefault() {
-    Assert.assertTrue(
-        getCancerStudyMetadataUseCase
-            .execute(ProjectionType.META, new SortAndSearchCriteria("", "", "", null, null))
-            .isEmpty());
+  public void testExecuteWithProjectionTypeMeta() {
+    CancerStudyMetadata study = mock(CancerStudyMetadata.class);
+    when(cancerStudyRepository.getCancerStudiesMetadataSummary(any(SortAndSearchCriteria.class)))
+        .thenReturn(List.of(study));
+
+    List<CancerStudyMetadata> result =
+        getCancerStudyMetadataUseCase.execute(
+            ProjectionType.META, new SortAndSearchCriteria("", "", "", null, null));
+
+    Assert.assertEquals(List.of(study), result);
   }
 }

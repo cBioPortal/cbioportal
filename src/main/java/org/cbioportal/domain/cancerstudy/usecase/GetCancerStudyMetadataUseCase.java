@@ -78,12 +78,14 @@ public class GetCancerStudyMetadataUseCase {
    * Executes the use case to retrieve cancer study metadata based on the specified projection type.
    *
    * <p>This method determines the level of detail to fetch from the repository based on the
-   * provided {@link ProjectionType}. It supports the following projections:
+   * provided {@link ProjectionType}:
    *
    * <ul>
    *   <li>{@link ProjectionType#DETAILED}: Fetches all available metadata for cancer studies.
    *   <li>{@link ProjectionType#SUMMARY}: Fetches a summarized version of the metadata.
-   *   <li>Other projection types: Returns an empty list.
+   *   <li>{@link ProjectionType#ID} and {@link ProjectionType#META}: Fetch the summarized metadata
+   *       without resource counts. The controller keeps only the study ids for {@code ID} and only
+   *       the total count for {@code META}.
    * </ul>
    *
    * @param projectionType the level of detail to fetch. Determines which repository method is
@@ -91,7 +93,6 @@ public class GetCancerStudyMetadataUseCase {
    * @param sortAndSearchCriteria enables sorting and searching feature within persistence layer.
    *     {@link SortAndSearchCriteria}
    * @return a list of {@link CancerStudyMetadata} objects based on the specified projection type.
-   *     Returns an empty list if the projection type is not supported.
    * @see ProjectionType
    * @see CancerStudyMetadata
    */

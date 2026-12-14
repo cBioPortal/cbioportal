@@ -1,6 +1,7 @@
 package org.cbioportal.legacy.service.util;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -103,7 +104,7 @@ public class FisherExactTestCalculator {
         BigDecimal calculatedValue =
             cachedElement.min(
                 (pValuesInIncreasingOrder[i].multiply(new BigDecimal(dataLength)))
-                    .divide(new BigDecimal(dataLength - i), BigDecimal.ROUND_HALF_UP));
+                    .divide(new BigDecimal(dataLength - i), MathContext.DECIMAL64));
         cachedElement = calculatedValue;
         reversedQValues[i] = calculatedValue;
       } else {

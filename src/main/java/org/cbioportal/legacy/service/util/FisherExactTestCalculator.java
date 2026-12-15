@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class FisherExactTestCalculator {
 
+  // 17 significant digits are enough to round-trip any double p-value.
+  private static final MathContext Q_VALUE_PRECISION = new MathContext(17);
+
   private double getPValue(int a, int b, int c, int d, double[] f) {
 
     int n = a + b + c + d;
@@ -104,7 +107,7 @@ public class FisherExactTestCalculator {
         BigDecimal calculatedValue =
             cachedElement.min(
                 (pValuesInIncreasingOrder[i].multiply(new BigDecimal(dataLength)))
-                    .divide(new BigDecimal(dataLength - i), MathContext.DECIMAL64));
+                    .divide(new BigDecimal(dataLength - i), Q_VALUE_PRECISION));
         cachedElement = calculatedValue;
         reversedQValues[i] = calculatedValue;
       } else {

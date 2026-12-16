@@ -1150,7 +1150,8 @@ public class StudyViewController {
             numCurvePoints,
             useLogScale,
             sigmaMultiplier,
-            interceptedStudyViewFilter);
+            interceptedStudyViewFilter,
+            numericalAttributeId);
 
     return new ResponseEntity<>(result, HttpStatus.OK);
   }

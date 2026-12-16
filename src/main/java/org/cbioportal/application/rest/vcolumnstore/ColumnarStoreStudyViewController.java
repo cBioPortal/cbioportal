@@ -467,7 +467,8 @@ public class ColumnarStoreStudyViewController {
             numCurvePoints,
             useLogScale,
             sigmaMultiplier,
-            studyViewFilter);
+            studyViewFilter,
+            numericalAttributeId);
 
     return new ResponseEntity<>(ClinicalViolinPlotDataMapper.INSTANCE.toDTO(result), HttpStatus.OK);
   }

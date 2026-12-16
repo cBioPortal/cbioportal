@@ -378,8 +378,16 @@ jobs:
               nvm use 22.18.0
               sudo systemctl stop unattended-upgrades.service apt-daily.service apt-daily-upgrade.service apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
               sudo killall apt apt-get 2>/dev/null || true
-              APT_OPTS='-o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0'
-              sudo apt-get $APT_OPTS update
+              APT_OPTS='-o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o Acquire::Retries=3'
+              # Ubuntu mirrors briefly serve mismatched index files while they
+              # sync ("File has unexpected size ... Mirror sync in progress?"),
+              # so retry the index update before giving up.
+              for attempt in 1 2 3; do
+                sudo apt-get $APT_OPTS update && break
+                if [ "$attempt" = 3 ]; then exit 1; fi
+                echo "apt-get update failed (attempt $attempt), retrying in 30s"
+                sleep 30
+              done
               npx playwright install chromium
               sudo apt-get $APT_OPTS install -y \
                 libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 \

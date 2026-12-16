@@ -453,7 +453,6 @@
 
         <!-- if 'NA' is selected, prepare NA samples/patients -->
         <if test="userSelectsNA">
-            (
             SELECT DISTINCT sd.${unique_id}
             FROM sample_derived sd
             INNER JOIN study_attribute_levels sal ON sd.cancer_study_identifier = sal.cancer_study_identifier
@@ -477,7 +476,6 @@
 
             -- Also include samples from studies without the attribute (they are also NA)
             <include refid="org.cbioportal.infrastructure.repository.clickhouse.studyview.ClickhouseStudyViewFilterMapper.samplesFromStudiesWithoutAttributeAsNA"/>
-            )
         </if>
 
         <!-- if both 'NA' and non-NA are selected, union them together -->

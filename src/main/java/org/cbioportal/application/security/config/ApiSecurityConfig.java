@@ -14,13 +14,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 @Configuration
 @ConditionalOnProperty(
@@ -38,10 +39,13 @@ public class ApiSecurityConfig {
   @Bean
   @Order(Ordered.HIGHEST_PRECEDENCE)
   public SecurityFilterChain securityFilterChain(
-      HttpSecurity http, @Nullable DataAccessTokenService tokenService) throws Exception {
+      HttpSecurity http, @Nullable DataAccessTokenService tokenService) {
     http.csrf(AbstractHttpConfigurer::disable)
         // This filter chain only grabs requests to the '/api' path.
         .securityMatcher("/api/**", "/webservice.do")
+        // Spring Security adds CORS on its own only for a UrlBasedCorsConfigurationSource bean,
+        // and the corsConfigurationSource bean in CorsConfig is not one.
+        .cors(Customizer.withDefaults())
         .authorizeHttpRequests(
             authorize ->
                 authorize
@@ -60,7 +64,7 @@ public class ApiSecurityConfig {
             eh ->
                 eh.defaultAuthenticationEntryPointFor(
                     new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                    AntPathRequestMatcher.antMatcher("/api/**")));
+                    PathPatternRequestMatcher.pathPattern("/api/**")));
     // When dat.method is not 'none' and a tokenService bean is present,
     // the apiTokenAuthenticationFilter is added to the filter chain.
     if (tokenService != null) {

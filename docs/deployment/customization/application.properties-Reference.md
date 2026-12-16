@@ -521,6 +521,53 @@ MDACC Heatmap integration (button in OncoPrint heatmap dropdown and tab on Study
 show.mdacc.heatmap=true
 ```
 
+## Whole-Slide Image Viewer
+
+Pathology slides (whole-slide images) can be stored as standard
+[Resource Data](/File-Formats.md#resource-data). The resource URL can link to
+any external slide viewer.
+
+When the resource type is `WSI_SAMPLE` or `WSI_PATIENT`, cBioPortal uses its
+built-in slide viewer instead: a **Pathology Slides** tab on the patient page
+that lists slides by specimen and renders the selected slide with
+[OpenSeadragon](https://openseadragon.github.io/), a zoomable tile-based
+image viewer. Tiles and thumbnails are served by a
+[cbioportal-tile-server](https://github.com/cbioportal/cbioportal-tile-server)
+instance. To enable the viewer, configure its URL:
+
+```properties
+wsi.tile_server.url=https://cbioportal.example.org/wsi
+```
+
+If this property is unset, the viewer is hidden.
+
+To show an image-use notice at the top of the viewer's Details sidebar, set
+`wsi.image_notice`. The first sentence is shown in bold. Users can dismiss the
+notice; the dismissal is remembered in their browser until the text changes.
+
+```properties
+wsi.image_notice=Pathology images are for research use only. Please contact the Department of Pathology before using them in a publication.
+```
+
+If this property is unset, no notice is shown.
+
+`application.properties` is read as ISO-8859-1, so write any other character
+as a `\uXXXX` escape: `\u2014` for an em dash, `\u201c` and `\u201d` for
+curly quotes. To choose where the bold lead ends, for example when it ends in
+a single letter ("Cohort A."), put a blank line (`\n\n`) after it.
+
+The study's clinical files can also carry six slide-count attributes, which
+the Study View shows: `WSI_{SAMPLE,PATIENT}_SLIDE_COUNT` and the part- and
+block-matched `WSI_{SAMPLE,PATIENT}_{PART,BLOCK}_MATCHED_SLIDE_COUNT`
+(`NUMBER`). They count the slides the viewer can open: sample counts cover
+matched slides, patient counts include unmatched slides. The part- and
+block-matched counts don't overlap: a slide matched to a block is counted only
+as block-matched. A sample or patient without a viewable slide has `NA`.
+
+**Note:** This is an internal MSK prototype. The tile server checks access by
+calling `GET /api/studies/{studyId}` with the user's session cookie at the
+ingress.
+
 ## OncoPrint
 
 The default view in OncoPrint ("patient" or "sample") can be set with the following option. The default is "patient".
@@ -557,7 +604,7 @@ oncoprint.custom_driver_annotation.tiers.menu_description=Custom driver tiers
 
 **Automatic selection of OncoKB, hotspots and custom annotations**
 
-OncoKB and Hotspots are by default automatically selected as annotation source, if `show.oncokb` and `show.hotspots` are set to `true`. To add automatic selection of custom driver or custom driver tiers annotations, set the respective property to `true`. Default is `false`.
+OncoKB and Hotspots are by default automatically selected as annotation source, if `show.oncokb` and `show.hotspot` are set to `true`. To add automatic selection of custom driver or custom driver tiers annotations, set the respective property to `true`. Default is `false`.
 
 ```
 oncoprint.custom_driver_annotation.binary.default=true|false
@@ -638,14 +685,14 @@ This gene set will add the following in the query box:
 
 cBioPortal is supported on the backend with Ehcache or Redis. These caches are configurable from within application.properties through the following properties.
 
-The cache type is set using `persistence.cache_type`. Valid values are `no-cache`, `redis` (redis), `ehache-heap` (ehcache heap-only), `ehache-disk` (ehcache disk-only), and `ehache-hybrid` (ehcache disk + heap). By default, `persistence.cache_type` is set to `no-cache` which disables the cache. When the cache is disabled, no responses will be stored in the cache.
+The cache type is set using `persistence.cache_type`. Valid values are `no-cache`, `redis` (redis), `ehcache-heap` (ehcache heap-only), `ehcache-disk` (ehcache disk-only), and `ehcache-hybrid` (ehcache disk + heap). By default, `persistence.cache_type` is set to `no-cache` which disables the cache. When the cache is disabled, no responses will be stored in the cache.
 
 :warning: the 'redis' caching option will likely cause a conflict when installing the portal in a Tomcat installation which uses redisson for session management. If you plan to deploy cbioportal to such a system, avoid the 'redis' caching option for `persistence.cache_type` and be sure to build cbioportal.war with the maven option `-Dexclude-redisson` (see [Building with Maven](/legacy/deployment/deploy-without-docker/Build-from-Source.md#building-with-maven)).
 
 > ⚠️ **Legacy (pre-v7):** This note describes a standalone-Tomcat WAR deployment. v7 ships an executable jar (`<packaging>jar</packaging>`) and no longer defines the `-Dexclude-redisson` build flag, so this workaround does not apply to a v7 Docker deployment. Left here pending confirmation of the equivalent v7 guidance.
 
 ```
-persistence.cache_type=[no-cache or ehache-heap or ehcache-disk or ehcache-hybrid or redis]
+persistence.cache_type=[no-cache or ehcache-heap or ehcache-disk or ehcache-hybrid or redis]
 ```
 
 Logged metrics and additional information such as cache size and cached keys are available through an optional endpoint. The optional endpoint is turned off by default but can be turned on by setting `cache.statistics_endpoint_enabled` to true.
@@ -706,7 +753,7 @@ For more information on Redis, refer to the official documentation [here](https:
 
 ### Ehcache
 
-To cache with Ehcache set `persistence.cache_type` to `ehache-heap` (ehcache heap-only), `ehache-disk` (ehcache disk-only), or `ehache-hybrid` (ehcache disk + heap).
+To cache with Ehcache set `persistence.cache_type` to `ehcache-heap` (ehcache heap-only), `ehcache-disk` (ehcache disk-only), or `ehcache-hybrid` (ehcache disk + heap).
 
 Ehcache initializes caches using a template found in an Ehcache xml configuration file. When caching is enabled, set `ehcache.xml_configuration` to the name of the Ehcache xml configuration file. The default provided is `ehcache.xml`; to change the cache template, directly edit this file. Alternatively, you can create your own Ehcache xml configuration file, place it under `/persistence/persistence-api/src/main/resources/` and set `ehcache.xml_configuration` to `/[Ehcache xml configuration filename]`.
 

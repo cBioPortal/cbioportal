@@ -103,6 +103,8 @@ public class BaseAlterationFilter implements Serializable {
   }
 
   public void setTiersBooleanMap(Map<String, Boolean> tiersBooleanMap) {
+    // Stored so the selection survives serialization (cache keys, saved virtual studies).
+    this.tiersBooleanMap = tiersBooleanMap;
     if (tiersBooleanMap == null) {
       this.tiersSelect = Select.none();
     } else {
@@ -115,6 +117,8 @@ public class BaseAlterationFilter implements Serializable {
     }
   }
 
+  // Write null explicitly: null means "no tiers", while an omitted map deserializes as "all tiers".
+  @JsonInclude(Include.ALWAYS)
   public Map<String, Boolean> getTiersBooleanMap() {
     return tiersBooleanMap;
   }

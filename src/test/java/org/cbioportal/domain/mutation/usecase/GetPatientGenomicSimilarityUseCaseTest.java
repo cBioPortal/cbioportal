@@ -160,7 +160,8 @@ class GetPatientGenomicSimilarityUseCaseTest {
         useCase.execute(STUDY_ID, PROFILE_ID, " REF ", List.of("tp53", " TP53 ", "kras"), 10);
 
     assertEquals(List.of("P1"), patientIds(result));
-    verify(mutationRepository).getMutatedGenesOfPatients(PROFILE_ID, List.of("KRAS", "TP53"));
+    verify(mutationRepository)
+        .getMutatedGenesOfPatients(STUDY_ID, PROFILE_ID, List.of("KRAS", "TP53"));
     verify(mutationRepository)
         .getGenePanelsOfPatients(STUDY_ID, PROFILE_ID, List.of("KRAS", "TP53"), REFERENCE);
   }
@@ -201,7 +202,7 @@ class GetPatientGenomicSimilarityUseCaseTest {
   }
 
   private void givenMutations(PatientMutatedGene... mutatedGenes) {
-    when(mutationRepository.getMutatedGenesOfPatients(eq(PROFILE_ID), anyList()))
+    when(mutationRepository.getMutatedGenesOfPatients(eq(STUDY_ID), eq(PROFILE_ID), anyList()))
         .thenReturn(List.of(mutatedGenes));
   }
 

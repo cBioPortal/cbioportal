@@ -133,12 +133,13 @@ public interface ClickhouseMutationMapper {
   /**
    * Retrieves the distinct patients and genes of the called mutations in a molecular profile.
    *
+   * @param studyId cancer study identifier of the molecular profile
    * @param molecularProfileId mutation profile stable ID
    * @param hugoGeneSymbols upper-case Hugo gene symbols to restrict the genes to
    * @return one entry per distinct patient and mutated gene
    */
   List<PatientMutatedGene> getMutatedGenesOfPatients(
-      String molecularProfileId, List<String> hugoGeneSymbols);
+      String studyId, String molecularProfileId, List<String> hugoGeneSymbols);
 
   /**
    * Retrieves the gene panels of the reference patient and of every patient with a called mutation

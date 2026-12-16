@@ -63,12 +63,13 @@ public interface MutationRepository {
    * Retrieves which of the given genes are mutated in which patients of a mutation profile.
    * Uncalled mutations are left out.
    *
+   * @param studyId cancer study identifier of the molecular profile
    * @param molecularProfileId mutation profile stable ID
    * @param hugoGeneSymbols upper-case Hugo gene symbols; genes are matched case-insensitively
    * @return one entry per distinct patient and mutated gene
    */
   List<PatientMutatedGene> getMutatedGenesOfPatients(
-      String molecularProfileId, List<String> hugoGeneSymbols);
+      String studyId, String molecularProfileId, List<String> hugoGeneSymbols);
 
   /**
    * Retrieves the gene panels that patients were profiled with in a mutation profile, for the

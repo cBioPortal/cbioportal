@@ -104,11 +104,11 @@ public class ClickhouseMutationRepository implements MutationRepository {
 
   @Override
   public List<PatientMutatedGene> getMutatedGenesOfPatients(
-      String molecularProfileId, List<String> hugoGeneSymbols) {
+      String studyId, String molecularProfileId, List<String> hugoGeneSymbols) {
     if (hugoGeneSymbols.isEmpty()) {
       return List.of();
     }
-    return mapper.getMutatedGenesOfPatients(molecularProfileId, hugoGeneSymbols);
+    return mapper.getMutatedGenesOfPatients(studyId, molecularProfileId, hugoGeneSymbols);
   }
 
   @Override

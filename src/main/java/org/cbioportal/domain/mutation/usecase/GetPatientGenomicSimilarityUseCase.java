@@ -81,7 +81,7 @@ public class GetPatientGenomicSimilarityUseCase {
 
     Map<String, Set<String>> mutatedGenesByPatient =
         groupBy(
-            mutationRepository.getMutatedGenesOfPatients(molecularProfileId, genes),
+            mutationRepository.getMutatedGenesOfPatients(studyId, molecularProfileId, genes),
             PatientMutatedGene::patientId,
             PatientMutatedGene::hugoGeneSymbol);
     Map<String, Set<String>> genePanelsByPatient =

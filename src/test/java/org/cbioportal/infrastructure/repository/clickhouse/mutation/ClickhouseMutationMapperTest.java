@@ -141,7 +141,7 @@ public class ClickhouseMutationMapperTest {
   public void getMutatedGenesOfPatients() {
     var result =
         clickhouseMutationMapper.getMutatedGenesOfPatients(
-            "study_tcga_pub_mutations", List.of("AKT1", "AKT2", "BRCA1"));
+            "study_tcga_pub", "study_tcga_pub_mutations", List.of("AKT1", "AKT2", "BRCA1"));
 
     // tcga-a1-a0sh has two BRCA1 mutations, which count once
     assertEquals(7, result.size());
@@ -155,6 +155,16 @@ public class ClickhouseMutationMapperTest {
             new PatientMutatedGene("tcga-a1-a0so", "BRCA1"),
             new PatientMutatedGene("tcga-a1-a0sp", "BRCA1")),
         Set.copyOf(result));
+  }
+
+  @Test
+  public void getMutatedGenesOfPatientsOnlyReadsTheGivenStudy() {
+    // the profile belongs to study_tcga_pub, so naming another study returns nothing
+    assertTrue(
+        clickhouseMutationMapper
+            .getMutatedGenesOfPatients(
+                "acc_tcga", "study_tcga_pub_mutations", List.of("AKT1", "AKT2", "BRCA1"))
+            .isEmpty());
   }
 
   @Test

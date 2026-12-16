@@ -278,9 +278,10 @@
           AND gp.genetic_alteration_type = 'MUTATION_EXTENDED'
     </select>
 
-    <!-- called mutations of the molecular profile in the given (upper-case) genes -->
+    <!-- called mutations of the study's molecular profile in the given (upper-case) genes -->
     <sql id="calledMutationsInGenes">
-        genetic_profile_stable_id = #{molecularProfileId}
+        cancer_study_identifier = #{studyId}
+        AND genetic_profile_stable_id = #{molecularProfileId}
         AND variant_type = 'mutation'
         AND mutation_status != 'UNCALLED'
         AND upper(hugo_gene_symbol) IN

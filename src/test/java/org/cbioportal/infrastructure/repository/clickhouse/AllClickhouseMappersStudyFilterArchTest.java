@@ -83,6 +83,7 @@ public class AllClickhouseMappersStudyFilterArchTest {
           // ---- Reference data, not study-specific ----
           "ClickhouseAlterationMapper.getGenePanelGenes",
           "ClickhouseAlterationMapper.getEntityToGenePanels",
+          "ClickhouseMutationDataMapper.getGenePanelGenes",
 
           // ---- Scoped by sample/patient identifiers the request was already authorized for ----
           "ClickhouseAlterationMapper.getAlterationCountByGeneGivenSamplesAndMolecularProfiles",

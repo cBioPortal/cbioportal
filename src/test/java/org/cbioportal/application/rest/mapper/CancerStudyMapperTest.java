@@ -13,6 +13,7 @@ import org.junit.Test;
 public class CancerStudyMapperTest {
 
   private final CancerStudyMapper mapper = CancerStudyMapper.INSTANCE;
+  private final CancerStudyMetadataMapper metadataMapper = CancerStudyMetadataMapper.INSTANCE;
 
   @Test
   public void mapsImportDatesInUtcRegardlessOfDefaultTimeZone() {
@@ -40,6 +41,8 @@ public class CancerStudyMapperTest {
     assertNull(mapper.toDto(study).getImportDate());
     assertNull(mapper.toDto(metadata).getImportDate());
     assertNull(mapper.toDto(metadata, true).getImportDate());
+    assertNull(metadataMapper.toDto(metadata).importDate());
+    assertNull(metadataMapper.toDto(metadata, true).importDate());
   }
 
   @Test
@@ -60,6 +63,8 @@ public class CancerStudyMapperTest {
     assertEquals(expected, mapper.toDto(study).getImportDate());
     assertEquals(expected, mapper.toDto(metadata).getImportDate());
     assertEquals(expected, mapper.toDto(metadata, true).getImportDate());
+    assertEquals(expected, metadataMapper.toDto(metadata).importDate());
+    assertEquals(expected, metadataMapper.toDto(metadata, true).importDate());
   }
 
   private CancerStudyMetadata createMetadata(Date importDate) {

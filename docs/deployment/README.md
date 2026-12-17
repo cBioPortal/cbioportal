@@ -12,4 +12,5 @@ v7 replaced MySQL with [ClickHouse](https://clickhouse.com/), which is now the o
 
 - **[Deploy with Docker](/deployment/docker/README.md)** — Quick start with Docker Compose
 - **[ClickHouse Setup](/deployment/clickhouse/README.md)** — Hosting options and architecture
+- **[Standalone Isolated Deployment](/deployment/standalone/README.md)** - Running cBioPortal without access to outside services
 - **[Migrating from v6 (MySQL) to v7 (ClickHouse)](/Migration-v6-to-v7.md)** — Upgrade path for existing installations

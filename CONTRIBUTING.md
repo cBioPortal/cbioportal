@@ -65,7 +65,8 @@ A few tips:
 
 * Make commits in logical/cohesive units.
 * Make sure you have added the necessary tests for your changes.
-* Run _all_ tests to assure nothing else was accidentally broken in the java part (data loading and front-end parts are tested by other scripts in github actions). This is done by running:  ```mvn integration-test```.
+* If `src/main/resources/application.properties` is missing, copy `src/main/resources/application.properties.EXAMPLE` to that path before running Maven.
+* Run the [unit tests](README.md#-run-unit-tests-default) with `mvn test`. Follow the [integration test setup](README.md#-run-integration-tests) before running `mvn verify -Pintegration-test`. The ClickHouse integration tests are currently disabled in the Maven build. The [integration workflow](.github/workflows/integration-test.yml) validates study import and export using Docker Compose.
 
 When you are ready to submit your pull-request:
 

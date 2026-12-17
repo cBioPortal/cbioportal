@@ -308,6 +308,33 @@ public class ClinicalEventMyBatisRepositoryTest {
   }
 
   @Test
+  public void getTimelineEventsOfSeveralPatients() {
+    List<ClinicalEvent> result =
+        clinicalEventMyBatisRepository.getTimelineEvents(
+            List.of("study_tcga_pub", "study_tcga_pub"),
+            List.of("TCGA-A1-A0SB", "TCGA-A1-A0SD"),
+            List.of());
+
+    Map<String, Integer> startDateByPatient =
+        result.stream()
+            .collect(Collectors.toMap(ClinicalEvent::getPatientId, ClinicalEvent::getStartDate));
+    Assert.assertEquals(Map.of("TCGA-A1-A0SB", 123, "TCGA-A1-A0SD", 211), startDateByPatient);
+  }
+
+  @Test
+  public void getClinicalEventsMetaOfSeveralPatients() {
+    List<ClinicalEvent> result =
+        clinicalEventMyBatisRepository.getClinicalEventsMeta(
+            List.of("study_tcga_pub", "study_tcga_pub"),
+            List.of("TCGA-A1-A0SB", "TCGA-A1-A0SD"),
+            List.of());
+
+    Set<String> eventTypes =
+        result.stream().map(ClinicalEvent::getEventType).collect(Collectors.toSet());
+    Assert.assertEquals(Set.of("status", "specimen", "treatment", "seqencing"), eventTypes);
+  }
+
+  @Test
   public void getClinicalEventsMeta() {
     List<String> studyList = new ArrayList<>();
     studyList.add("study_tcga_pub");

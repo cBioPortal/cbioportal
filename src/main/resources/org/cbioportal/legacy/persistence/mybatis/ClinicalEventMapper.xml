@@ -131,6 +131,34 @@
         </where>
     </select>
 
+    <sql id="wherePatientsInStudies">
+        <if test="patientIds == null and studyIds != null">
+            cancer_study.cancer_study_identifier IN
+            <if test="studyIds.isEmpty()">(NULL)</if>
+            <if test="!studyIds.isEmpty()"><foreach item="item" collection="studyIds" open="(" separator="," close=")">#{item}</foreach></if>
+        </if>
+        <if test="patientIds != null">
+            <choose>
+                <when test="patientIds.isEmpty()">
+                    FALSE
+                </when>
+                <when test="@java.util.Arrays@stream(studyIds.toArray()).distinct().count() == 1">
+                    <bind name="patientArray" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@listToArray(patientIds)" />
+                    cancer_study.cancer_study_identifier = #{studyIds[0]} AND
+                    patient.stable_id IN (
+                        #{patientArray, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
+                    )
+                </when>
+                <otherwise>
+                    <bind name="patientUniqueKeys" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@combineStudyAndEntityIds(studyIds, patientIds)" />
+                    CONCAT(cancer_study.cancer_study_identifier, ':', patient.stable_id) IN (
+                        #{patientUniqueKeys, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
+                    )
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
     <select id="getPatientsDistinctClinicalEventInStudies" resultType="org.cbioportal.legacy.model.ClinicalEvent">
         SELECT
             ANY_VALUE(clinical_event_derived.clinical_event_id) AS clinicalEventId,
@@ -138,26 +166,7 @@
             patient.stable_id AS patientId
         <include refid="from"/>
         <where>
-            <if test="patientIds == null and studyIds != null">
-                cancer_study.cancer_study_identifier IN
-                    <if test="studyIds.isEmpty()">(NULL) </if>
-                    <if test="!studyIds.isEmpty()"><foreach item="item" collection="studyIds" open="(" separator="," close=")">#{item}</foreach></if>
-            </if>
-            <if test="patientIds != null">
-                <if test="@java.util.Arrays@stream(patientIds.toArray()).distinct().count() == 1">
-                    <bind name="patientArray" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@listToArray(patientIds)" />
-                    cancer_study.cancer_study_identifier = #{studyIds[0]} AND
-                    patient.stable_id IN (
-                        #{patientArray, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
-                    )
-                </if>
-                <if test="@java.util.Arrays@stream(patientIds.toArray()).distinct().count() > 1">
-                    <bind name="patientUniqueKeys" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@combineStudyAndEntityIds(studyIds, patientIds)" />
-                    CONCAT(cancer_study.cancer_study_identifier, ':', patient.stable_id) IN (
-                        #{patientUniqueKeys, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
-                    )
-                </if>
-            </if>
+            <include refid="wherePatientsInStudies"/>
             <if test="!clinicalEvents.isEmpty()">
                 AND
                 <foreach item="element" collection="clinicalEvents" open="(" separator="OR " close=")">
@@ -187,26 +196,7 @@
             INNER JOIN clinical_event_data ON clinical_event_derived.clinical_event_id = clinical_event_data.clinical_event_id
             INNER JOIN cancer_study ON patient.cancer_study_id = cancer_study.cancer_study_id
         <where>
-            <if test="patientIds == null and studyIds != null">
-                cancer_study.cancer_study_identifier IN
-                <if test="studyIds.isEmpty()">(NULL)</if>
-                <if test="!studyIds.isEmpty()"><foreach item="item" collection="studyIds" open="(" separator="," close=")">#{item}</foreach></if>
-            </if>
-            <if test="patientIds != null">
-                <if test="@java.util.Arrays@stream(patientIds.toArray()).distinct().count() == 1">
-                    <bind name="patientArray" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@listToArray(patientIds)" />
-                    cancer_study.cancer_study_identifier = #{studyIds[0]} AND
-                    patient.stable_id IN (
-                        #{patientArray, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
-                    )
-                </if>
-                <if test="@java.util.Arrays@stream(patientIds.toArray()).distinct().count() > 1">
-                    <bind name="patientUniqueKeys" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@combineStudyAndPatientIds(studyIds, patientIds)" />
-                    CONCAT(cancer_study.cancer_study_identifier, ':', patient.stable_id) IN (
-                        #{patientUniqueKeys, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
-                    )
-                </if>
-            </if>
+            <include refid="wherePatientsInStudies"/>
             <if test="!clinicalEvents.isEmpty()">
                 AND
                 <foreach item="element" collection="clinicalEvents" open="(" separator="OR " close=")">
@@ -244,26 +234,7 @@
             INNER JOIN clinical_event_data ON clinical_event_derived.clinical_event_id = clinical_event_data.clinical_event_id
             INNER JOIN cancer_study ON patient.cancer_study_id = cancer_study.cancer_study_id
         <where>
-            <if test="patientIds == null and studyIds != null">
-                cancer_study.cancer_study_identifier IN
-                <if test="studyIds.isEmpty()">(NULL)</if>
-                <if test="!studyIds.isEmpty()"><foreach item="item" collection="studyIds" open="(" separator="," close=")">#{item}</foreach></if>
-            </if>
-            <if test="patientIds != null">
-                <if test="@java.util.Arrays@stream(patientIds.toArray()).distinct().count() == 1">
-                    <bind name="patientArray" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@listToArray(patientIds)" />
-                    cancer_study.cancer_study_identifier = #{studyIds[0]} AND
-                    patient.stable_id IN (
-                    #{patientArray, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
-                    )
-                </if>
-                <if test="@java.util.Arrays@stream(patientIds.toArray()).distinct().count() > 1">
-                    <bind name="patientUniqueKeys" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@combineStudyAndPatientIds(studyIds, patientIds)" />
-                    CONCAT(cancer_study.cancer_study_identifier, ':', patient.stable_id) IN (
-                    #{patientUniqueKeys, typeHandler=org.apache.ibatis.type.ArrayTypeHandler}
-                    )
-                </if>
-            </if>
+            <include refid="wherePatientsInStudies"/>
             <if test="!clinicalEvents.isEmpty()">
                 AND
                 <foreach item="element" collection="clinicalEvents" open="(" separator="OR " close=")">

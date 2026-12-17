@@ -269,32 +269,37 @@ public class SessionServiceController {
       throws IOException {
 
     if (sessionServiceRequestHandler.isSessionServiceEnabled() && isAuthorized()) {
+      ResponseEntity<Session> sessionResponse = getSession(type, id);
+      Session session = sessionResponse.getBody();
+      if (!sessionResponse.getStatusCode().is2xxSuccessful() || session == null) {
+        // e.g. 404 when no session exists with this id
+        response.sendError(
+            sessionResponse.getStatusCode().is2xxSuccessful()
+                ? HttpStatus.NOT_FOUND.value()
+                : sessionResponse.getStatusCode().value());
+        return;
+      }
+      String sessionStr = sessionServiceObjectMapper.writeValueAsString(session);
       Serializable payload;
       if (type.equals(Session.SessionType.custom_data)) {
-        String virtualStudyStr =
-            sessionServiceObjectMapper.writeValueAsString(getSession(type, id).getBody());
         CustomDataSession customDataSession =
-            sessionServiceObjectMapper.readValue(virtualStudyStr, CustomDataSession.class);
+            sessionServiceObjectMapper.readValue(sessionStr, CustomDataSession.class);
         CustomAttributeWithData customAttributeWithData = customDataSession.getData();
         Set<String> users = customAttributeWithData.getUsers();
         updateUserList(operation, users);
         customAttributeWithData.setUsers(users);
         payload = customAttributeWithData;
       } else if (type.equals(Session.SessionType.custom_gene_list)) {
-        String customGeneListStr =
-            sessionServiceObjectMapper.writeValueAsString(getSession(type, id).getBody());
         CustomGeneList customGeneList =
-            sessionServiceObjectMapper.readValue(customGeneListStr, CustomGeneList.class);
+            sessionServiceObjectMapper.readValue(sessionStr, CustomGeneList.class);
         CustomGeneListData customGeneListData = customGeneList.getData();
         Set<String> users = customGeneListData.getUsers();
         updateUserList(operation, users);
         customGeneListData.setUsers(users);
         payload = customGeneListData;
       } else {
-        String virtualStudyStr =
-            sessionServiceObjectMapper.writeValueAsString(getSession(type, id).getBody());
         VirtualStudy virtualStudy =
-            sessionServiceObjectMapper.readValue(virtualStudyStr, VirtualStudy.class);
+            sessionServiceObjectMapper.readValue(sessionStr, VirtualStudy.class);
         VirtualStudyData virtualStudyData = virtualStudy.getData();
         Set<String> users = virtualStudyData.getUsers();
         updateUserList(operation, users);
@@ -304,7 +309,7 @@ public class SessionServiceController {
 
       sessionServiceRequestHandler.updateUsers(type, id, payload);
 
-      response.sendError(HttpStatus.OK.value());
+      response.setStatus(HttpStatus.OK.value());
     } else {
       response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value());
     }

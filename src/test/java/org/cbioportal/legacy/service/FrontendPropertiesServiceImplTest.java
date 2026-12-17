@@ -134,4 +134,22 @@ public class FrontendPropertiesServiceImplTest {
             .getFrontendProperties()
             .get("chat_sidebar_enabled"));
   }
+
+  @Test
+  public void wsiImageNoticeIsUnsetByDefault() {
+    assertNull(serviceWith(null, null).getFrontendProperties().get("wsi_image_notice"));
+  }
+
+  @Test
+  public void wsiImageNoticeReachesTheFrontend() {
+    lenient()
+        .when(env.getProperty(anyString(), (String) any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
+    when(env.getProperty("wsi.image_notice", (String) null)).thenReturn(" Research use only. ");
+    FrontendPropertiesServiceImpl service = new FrontendPropertiesServiceImpl();
+    ReflectionTestUtils.setField(service, "env", env);
+    service.init();
+
+    assertEquals("Research use only.", service.getFrontendProperties().get("wsi_image_notice"));
+  }
 }

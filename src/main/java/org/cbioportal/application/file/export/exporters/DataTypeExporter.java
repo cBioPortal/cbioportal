@@ -6,6 +6,7 @@ import static org.cbioportal.application.file.export.writers.WriterHelper.writeM
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
@@ -40,10 +41,10 @@ public abstract class DataTypeExporter<
       return false;
     }
     M metadata = metadataOptional.get();
-    if (!metadata.getCancerStudyIdentifier().equals(exportDetails.getStudyId())) {
+    if (!Objects.equals(metadata.getCancerStudyIdentifier(), exportDetails.getStudyId())) {
       throw new IllegalStateException(
           "Metadata study ID ("
-              + metadata.getGeneticAlterationType()
+              + metadata.getCancerStudyIdentifier()
               + ") does not match the provided study ID ("
               + exportDetails.getStudyId()
               + ").");

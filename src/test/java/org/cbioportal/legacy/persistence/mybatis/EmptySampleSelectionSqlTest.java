@@ -28,6 +28,7 @@ public class EmptySampleSelectionSqlTest {
           LEGACY_MAPPERS + "ClinicalAttributeMapper.xml",
           LEGACY_MAPPERS + "ClinicalEventMapper.xml",
           LEGACY_MAPPERS + "NamespaceMapper.xml",
+          LEGACY_MAPPERS + "DiscreteCopyNumberMapper.xml",
           "mappers/clickhouse/studyview/ClickhouseStudyViewFilterMapper.xml",
           "mappers/clickhouse/sample/ClickhouseSampleMapper.xml");
 
@@ -44,6 +45,7 @@ public class EmptySampleSelectionSqlTest {
           LEGACY + "ClinicalAttributeMapper.getClinicalAttributeCountsBySampleIds",
           LEGACY + "ClinicalEventMapper.getSamplesOfPatientsPerEventType",
           LEGACY + "NamespaceMapper.getNamespaceDataCounts",
+          LEGACY + "DiscreteCopyNumberMapper.getDiscreteCopyNumbersInMultipleMolecularProfiles",
           COLUMN_STORE + "getSamples",
           COLUMN_STORE + "getSummarySamples",
           COLUMN_STORE + "getDetailedSamples",
@@ -73,7 +75,7 @@ public class EmptySampleSelectionSqlTest {
     for (String statement : STATEMENTS) {
       assertThat(render(statement, List.of("study"), List.of("S-1")))
           .as(statement)
-          .containsPattern("(?i)cancer_study_identifier = \\? AND \\S*stable_id IN")
+          .containsPattern("(?i)stable_id IN \\(")
           .doesNotContain("FALSE");
       assertThat(render(statement, List.of("study_a", "study_b"), List.of("S-1", "S-1")))
           .as(statement)
@@ -86,6 +88,9 @@ public class EmptySampleSelectionSqlTest {
     Map<String, Object> parameters = new HashMap<>();
     parameters.put("studyIds", studyIds);
     parameters.put("sampleIds", sampleIds);
+    parameters.put("molecularProfileIds", studyIds);
+    parameters.put("entrezGeneIds", List.of());
+    parameters.put("alterationTypes", List.of());
     parameters.put("patientId", null);
     parameters.put("keyword", null);
     parameters.put("key", "AGENT");

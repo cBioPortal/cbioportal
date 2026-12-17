@@ -82,6 +82,7 @@
 
     <sql id="whereInMultipleMolecularProfiles">
         <where>
+            <if test="molecularProfileIds.isEmpty()">FALSE</if>
             <if test="@java.util.Arrays@stream(molecularProfileIds.toArray()).distinct().count() == 1">
                 <bind name="sampleArray" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@listToArray(sampleIds)" />
                 sample_cna_event.genetic_profile_id = (

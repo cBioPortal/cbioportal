@@ -208,7 +208,9 @@ public class ColumnStoreStudyController {
                               org.cbioportal.legacy.utils.security.AccessLevel.READ);
                     }
                     hasReadPermission &= !unavailable.containsKey(study.cancerStudyIdentifier());
-                    return CancerStudyMetadataMapper.INSTANCE.toDto(study, hasReadPermission);
+                    return projection == ProjectionType.ID
+                        ? CancerStudyMetadataMapper.INSTANCE.toIdDto(study, hasReadPermission)
+                        : CancerStudyMetadataMapper.INSTANCE.toDto(study, hasReadPermission);
                   })
               .toList();
     }

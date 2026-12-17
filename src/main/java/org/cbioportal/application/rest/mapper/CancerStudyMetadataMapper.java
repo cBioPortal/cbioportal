@@ -3,6 +3,7 @@ package org.cbioportal.application.rest.mapper;
 import java.util.List;
 import org.cbioportal.application.rest.response.CancerStudyMetadataDTO;
 import org.cbioportal.domain.cancerstudy.CancerStudyMetadata;
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
@@ -28,6 +29,12 @@ public interface CancerStudyMetadataMapper {
   @Mapping(target = "cancerType", source = "cancerStudyMetadata.typeOfCancer")
   @Mapping(target = "readPermission", source = "readPermission")
   CancerStudyMetadataDTO toDto(CancerStudyMetadata cancerStudyMetadata, boolean readPermission);
+
+  /** Maps a study for the ID projection: only the study id and the read permission are set. */
+  @BeanMapping(ignoreByDefault = true)
+  @Mapping(target = "studyId", source = "cancerStudyMetadata.cancerStudyIdentifier")
+  @Mapping(target = "readPermission", source = "readPermission")
+  CancerStudyMetadataDTO toIdDto(CancerStudyMetadata cancerStudyMetadata, boolean readPermission);
 
   List<CancerStudyMetadataDTO> toDtos(List<CancerStudyMetadata> cancerStudyMetadataList);
 }

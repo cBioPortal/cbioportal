@@ -139,6 +139,7 @@ public class MskEntityTranslationController {
       if (studyID.equals(ARCHER)) {
         String patientID = getPatientID(sampleID);
         if (patientID != null) {
+          authorizationService.checkReadAccess(IMPACT);
           return getPatientRedirectURL(patientID);
         }
         // else patientID is null
@@ -211,6 +212,7 @@ public class MskEntityTranslationController {
     if (!checkIfSampleExistsInStudy(studyID, sampleID)) {
       if (studyID.equals(ARCHER)) {
         // check if patient exists in mskimpact
+        authorizationService.checkReadAccess(IMPACT);
         return checkIfPatientExists(IMPACT, sampleID);
       } else {
         return false;

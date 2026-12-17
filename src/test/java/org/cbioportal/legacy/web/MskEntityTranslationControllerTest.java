@@ -8,6 +8,7 @@ package org.cbioportal.legacy.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -100,5 +101,19 @@ class MskEntityTranslationControllerTest {
     HashMap<String, Boolean> result = controller.exists(sampleId, new ModelMap());
     verify(authorizationService).checkReadAccess("mskimpact");
     assertEquals(Boolean.FALSE, result.get("exists"));
+  }
+
+  @Test
+  void existsDeniesAccessWhenArcherFallbackToImpactIsUnauthorized() throws Exception {
+    String sampleId = "P-0001234-T01-AS1";
+    when(sampleService.getSampleInStudy("mskarcher", sampleId))
+        .thenThrow(new SampleNotFoundException("mskarcher", sampleId));
+    doNothing().when(authorizationService).checkReadAccess("mskarcher");
+    doThrow(new AccessDeniedException("Denied"))
+        .when(authorizationService)
+        .checkReadAccess("mskimpact");
+
+    assertThrows(AccessDeniedException.class, () -> controller.exists(sampleId, new ModelMap()));
+    verifyNoInteractions(patientService);
   }
 }

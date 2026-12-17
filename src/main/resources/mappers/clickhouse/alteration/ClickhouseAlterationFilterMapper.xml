@@ -56,10 +56,13 @@
         <include refid="whereCustomAnnotations"/>
     </sql>
 
+    <!-- Copy number events have no mutation status (it is always 'NA'), so the status must not filter them out -->
     <sql id="whereMutationStatus">
         <choose>
             <when test="alterationFilterHelper.isSomeMutationStatusSelected()">
                 <trim prefix="AND (" suffix=")" prefixOverrides="OR">
+                    OR
+                    genomic_event_derived.variant_type = 'cna'
                     <if test="alterationFilterHelper.hasGermline()">
                         OR
                         lower(genomic_event_derived.mutation_status) LIKE '%germline%'

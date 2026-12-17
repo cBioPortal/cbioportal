@@ -17,9 +17,6 @@ npm install
 ```bash
 # Run all tests
 npm test
-
-# Run tests in watch mode
-npm run test:watch
 ```
 
 ### Using the test runner script

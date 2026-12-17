@@ -35,6 +35,7 @@
                 cancer_study.cancer_study_identifier = #{studyIds[0]}
             </if>
             <if test="sampleIds != null">
+                <if test="studyIds.isEmpty()">FALSE</if>
                 <if test="@java.util.Arrays@stream(studyIds.toArray()).distinct().count() == 1">
                     <bind name="sampleArray" value="@org.cbioportal.legacy.persistence.mybatis.util.SqlUtils@listToArray(sampleIds)" />
                     cancer_study.cancer_study_identifier = #{studyIds[0]} AND

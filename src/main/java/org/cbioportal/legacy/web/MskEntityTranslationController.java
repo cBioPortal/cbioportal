@@ -51,6 +51,7 @@ public class MskEntityTranslationController {
   @Autowired private SampleService sampleService;
 
   @Autowired private PatientService patientService;
+  @Autowired private MskEntityTranslationAuthorizationService authorizationService;
 
   private String sampleViewURL;
 
@@ -87,6 +88,7 @@ public class MskEntityTranslationController {
       method = RequestMethod.GET)
   public ModelAndView redirectIMPACTSampleForEpic(@PathVariable String sampleID, ModelMap model) {
     String decryptedId = getDecryptedId(sampleID);
+    authorizationService.checkReadAccess(getCancerStudy(decryptedId));
     return new ModelAndView(getRedirectURL(decryptedId), model);
   }
 
@@ -94,16 +96,19 @@ public class MskEntityTranslationController {
       value = {"/api-legacy/cis/{sampleID}"},
       method = RequestMethod.GET)
   public ModelAndView redirectIMPACT(@PathVariable String sampleID, ModelMap model) {
+    authorizationService.checkReadAccess(getCancerStudy(sampleID));
     return new ModelAndView(getRedirectURL(sampleID), model);
   }
 
   @RequestMapping(value = "/api-legacy/crdb/{sampleID}", method = RequestMethod.GET)
   public ModelAndView redirectCRDB(@PathVariable String sampleID, ModelMap model) {
+    authorizationService.checkReadAccess(getCancerStudy(sampleID));
     return new ModelAndView(getRedirectURL(sampleID), model);
   }
 
   @RequestMapping(value = "/api-legacy/darwin/{sampleID}", method = RequestMethod.GET)
   public ModelAndView redirectDarwin(@PathVariable String sampleID, ModelMap model) {
+    authorizationService.checkReadAccess(getCancerStudy(sampleID));
     return new ModelAndView(getRedirectURL(sampleID), model);
   }
 
@@ -165,6 +170,7 @@ public class MskEntityTranslationController {
       method = RequestMethod.GET)
   public @ResponseBody HashMap<String, Boolean> exists(
       @PathVariable String sampleID, ModelMap model) {
+    authorizationService.checkReadAccess(getCancerStudy(sampleID));
     HashMap<String, Boolean> result = new HashMap<String, Boolean>();
     result.put("exists", new Boolean(checkIfSampleExists(sampleID)));
     return result;
@@ -177,6 +183,7 @@ public class MskEntityTranslationController {
       @PathVariable String sampleID, ModelMap model) {
     HashMap<String, Boolean> result = new HashMap<String, Boolean>();
     String decryptedId = getDecryptedId(sampleID);
+    authorizationService.checkReadAccess(getCancerStudy(decryptedId));
     result.put("exists", new Boolean(checkIfSampleExists(decryptedId)));
     return result;
   }

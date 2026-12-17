@@ -40,7 +40,8 @@ public class ViolinPlotServiceImpl implements ViolinPlotService {
       BigDecimal numCurvePoints,
       Boolean useLogScale,
       BigDecimal sigmaMultiplier,
-      StudyViewFilter studyViewFilter) {
+      StudyViewFilter studyViewFilter,
+      String numericalAttributeId) {
     ClinicalViolinPlotData result = new ClinicalViolinPlotData();
     result.setAxisStart(Double.POSITIVE_INFINITY);
     result.setAxisEnd(Double.NEGATIVE_INFINITY);
@@ -61,16 +62,16 @@ public class ViolinPlotServiceImpl implements ViolinPlotService {
                 (sampleId, sampleData) -> {
                   // sampleData.size() == 2 means we have clinical data for the sample for both of
                   // the queried attributes
-                  // We also ensure that the second data is numerical, as expected
                   if (sampleData.size() == 2) {
-                    int numericalIndex = 0;
-                    int categoricalIndex = 1;
-                    if (NumberUtils.isCreatable(sampleData.get(1).getAttrValue())) {
-                      numericalIndex = 1;
-                      categoricalIndex = 0;
-                    }
-                    String category = sampleData.get(categoricalIndex).getAttrValue();
+                    // Tell the attributes apart by id, not by value: a categorical attribute can
+                    // hold numbers (Gleason score) and a numerical one can hold text (">89")
+                    int numericalIndex =
+                        numericalAttributeId.equals(sampleData.get(0).getAttrId()) ? 0 : 1;
                     ClinicalData datum = sampleData.get(numericalIndex);
+                    if (!NumberUtils.isCreatable(datum.getAttrValue())) {
+                      return;
+                    }
+                    String category = sampleData.get(1 - numericalIndex).getAttrValue();
                     if (!groupedDetailedData.containsKey(category)) {
                       groupedDetailedData.put(category, new ArrayList<>());
                     }

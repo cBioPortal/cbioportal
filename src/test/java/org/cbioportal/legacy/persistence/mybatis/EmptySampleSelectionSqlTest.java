@@ -22,6 +22,7 @@ public class EmptySampleSelectionSqlTest {
   private static final String LEGACY_MAPPERS = "org/cbioportal/legacy/persistence/mybatis/";
   private static final List<String> MAPPERS =
       List.of(
+          LEGACY_MAPPERS + "GeneMapper.xml",
           LEGACY_MAPPERS + "PatientMapper.xml",
           LEGACY_MAPPERS + "SampleMapper.xml",
           LEGACY_MAPPERS + "TreatmentMapper.xml",

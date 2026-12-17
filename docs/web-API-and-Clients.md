@@ -62,7 +62,7 @@ For a detailed tutorial on `cbioportalR`, see the package website: https://www.k
 #### rapiclient
 *Maintainers: [Darko Bergant](https://github.com/bergant), [Marcel Ramos Pérez](https://github.com/LiNk-NY)*
 
-Although we recommend [cBioPortalData](/#cbioportaldata-recommended) or [cbioportalR](/#cbioportalR-recommended) for most use cases, it is possible to connect to the API directly using [rapiclient](https://github.com/bergant/rapiclient):
+Although we recommend [cBioPortalData](#cbioportaldata-recommended) or [cbioportalR](#cbioportalr-recommended) for most use cases, it is possible to connect to the API directly using [rapiclient](https://github.com/bergant/rapiclient):
 
 ```
 library(rapiclient)

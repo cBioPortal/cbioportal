@@ -62,7 +62,7 @@ docker compose up
 
 4. The app will be visible at <http://localhost:8080>.
 
-For more information, please see [Deploy with Docker](https://docs.cbioportal.org/deployment/docker/#building-cbioportal).
+For more information, please see [Deploy with Docker](https://docs.cbioportal.org/deployment/docker/#building-the-image).
 
 #### Command Line
 

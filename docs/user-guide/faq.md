@@ -136,7 +136,7 @@ By contrast, the [Genomic Data Commons (GDC)](https://gdc.cancer.gov/) aims to b
 
 As of August 2024, the public cBioPortal contains datasets sourced from the GDC through the [Cancer Data Aggregator](https://cda.readthedocs.io/en/latest/). Currently TCGA, CPTAC, and TARGET are supported, with more programs coming in the future. For an explanation of how these studies differ from their non-GDC counterparts, [see below](#how-do-the-different-tcga-datasets-compare).
 #### Does the cBioPortal provide a Web Service API? R interface? MATLAB interface?
-Yes, the cBioPortal provides a [Swagger API](https://www.cbioportal.org/api/swagger-ui.html), and [R/MATLAB interfaces](/web-API-and-Clients.md#r-client).
+Yes, the cBioPortal provides a [Swagger API](https://www.cbioportal.org/api/swagger-ui.html), and [R/MATLAB interfaces](/web-API-and-Clients.md#r-clients).
 #### Can I use cBioPortal with my own data?
 cBioPortal provides several options for analyzing your own data. Visit our [Visualize Your Data](https://www.cbioportal.org/visualize) page to generate an OncoPrint or Lollipop Plot with your own data. To utilize the entire suite of analysis and visualization tools, you can also install your own instance of cBioPortal (see next question).
 #### Can I create a local instance of cBioPortal to host my own data?

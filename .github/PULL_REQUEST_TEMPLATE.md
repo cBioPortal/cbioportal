@@ -15,7 +15,7 @@ If this is a new visual feature please add a before/after screenshot or gif
 here with e.g. [Giphy CAPTURE](https://giphy.com/apps/giphycapture) or [Peek](https://github.com/phw/peek)
 
 # Notify reviewers
-Read our [Pull request merging
-policy](../CONTRIBUTING.md#pull-request-merging-policy). It can help to figure out who worked on the
+Read [Getting your changes
+reviewed](../CONTRIBUTING.md#getting-your-changes-reviewed). It can help to figure out who worked on the
 file before you. Please use `git blame <filename>` to determine that
 and notify them either through slack or by assigning them as a reviewer on the PR

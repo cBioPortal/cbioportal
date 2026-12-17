@@ -232,6 +232,7 @@
                 </if>
             </if>
             <if test="sampleIds != null">
+                <if test="studyIds.isEmpty()">FALSE</if>
                 <if test="@java.util.Arrays@stream(studyIds.toArray()).distinct().count() == 1">
                     sample_derived.cancer_study_identifier = #{studyIds[0]}
                     AND

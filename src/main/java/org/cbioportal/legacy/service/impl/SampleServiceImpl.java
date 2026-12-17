@@ -198,7 +198,7 @@ public class SampleServiceImpl implements SampleService {
   }
 
   private void processSamples(List<Sample> samples, String projection) {
-    if (projection.equals("DETAILED")) {
+    if (projection.equals("DETAILED") && !samples.isEmpty()) {
       Map<String, Set<String>> sequencedSampleIdsMap = new HashMap<>();
       Map<String, Set<String>> structuralVariantSampleIdsMap = new HashMap<>();
       List<String> distinctStudyIds =

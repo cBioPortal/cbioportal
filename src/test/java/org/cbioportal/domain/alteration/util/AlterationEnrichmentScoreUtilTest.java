@@ -65,6 +65,59 @@ public class AlterationEnrichmentScoreUtilTest {
     assertNull(AlterationEnrichmentScoreUtil.calculateEnrichmentScore(alterationEnrichment));
   }
 
+  @Test
+  public void calculateEnrichmentScore_leavesOutUnprofiledGroupOfThree() {
+    // the gene is not on the panel of any groupC sample: groupA and groupB can still be compared
+    AlterationEnrichment withUnprofiledGroup =
+        alterationEnrichment(
+            countSummary("groupA", 103, 792),
+            countSummary("groupC", 0, 0),
+            countSummary("groupB", 5, 899));
+    AlterationEnrichment profiledGroupsOnly =
+        alterationEnrichment(countSummary("groupA", 103, 792), countSummary("groupB", 5, 899));
+
+    var pValue = AlterationEnrichmentScoreUtil.calculateEnrichmentScore(withUnprofiledGroup);
+
+    assertTrue(pValue.doubleValue() < 1e-20);
+    assertEquals(
+        AlterationEnrichmentScoreUtil.calculateEnrichmentScore(profiledGroupsOnly), pValue);
+  }
+
+  @Test
+  public void calculateEnrichmentScore_leavesOutUnprofiledGroupOfFour() {
+    AlterationEnrichment withUnprofiledGroup =
+        alterationEnrichment(
+            countSummary("groupA", 5, 40),
+            countSummary("groupD", 0, 0),
+            countSummary("groupB", 12, 35),
+            countSummary("groupC", 2, 50));
+    AlterationEnrichment profiledGroupsOnly =
+        alterationEnrichment(
+            countSummary("groupA", 5, 40),
+            countSummary("groupB", 12, 35),
+            countSummary("groupC", 2, 50));
+
+    var pValue = AlterationEnrichmentScoreUtil.calculateEnrichmentScore(withUnprofiledGroup);
+
+    assertTrue(pValue.doubleValue() < 0.01);
+    assertEquals(
+        AlterationEnrichmentScoreUtil.calculateEnrichmentScore(profiledGroupsOnly), pValue);
+  }
+
+  @Test
+  public void calculateEnrichmentScore_isOneWhenAllCasesOfAllGroupsAreAltered() {
+    AlterationEnrichment alterationEnrichment =
+        alterationEnrichment(
+            countSummary("groupA", 4, 4),
+            countSummary("groupB", 3, 3),
+            countSummary("groupC", 9, 9));
+
+    assertEquals(
+        1.0,
+        AlterationEnrichmentScoreUtil.calculateEnrichmentScore(alterationEnrichment).doubleValue(),
+        0);
+  }
+
   private static AlterationEnrichment alterationEnrichment(CountSummary... counts) {
     AlterationEnrichment alterationEnrichment = new AlterationEnrichment();
     alterationEnrichment.setEntrezGeneId(2);

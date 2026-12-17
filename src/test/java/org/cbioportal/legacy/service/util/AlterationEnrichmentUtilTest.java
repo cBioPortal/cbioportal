@@ -205,4 +205,39 @@ public class AlterationEnrichmentUtilTest {
 
     // END: for 3 groups
   }
+
+  @Test
+  public void createAlterationEnrichments_leavesOutGroupWithoutProfiledCases() {
+    Gene gene = new Gene();
+    gene.setEntrezGeneId(2);
+    gene.setHugoGeneSymbol("HUGO2");
+    Mockito.when(geneService.fetchGenes(Arrays.asList("2"), "ENTREZ_GENE_ID", "SUMMARY"))
+        .thenReturn(Arrays.asList(gene));
+
+    Map<String, Pair<List<AlterationCountByGene>, Long>> countsByGroup = new HashMap<>();
+    countsByGroup.put("group1", new Pair<>(Arrays.asList(alterationCount(5, 40)), 40L));
+    countsByGroup.put("group2", new Pair<>(Arrays.asList(alterationCount(12, 35)), 35L));
+    countsByGroup.put("group3", new Pair<>(Arrays.asList(alterationCount(2, 50)), 50L));
+    List<AlterationEnrichment> profiledGroupsOnly =
+        alterationEnrichmentUtil.createAlterationEnrichments(countsByGroup);
+
+    // the gene is not on the panel of any sample of this group
+    countsByGroup.put("unprofiled", new Pair<>(Arrays.asList(alterationCount(0, 0)), 20L));
+    List<AlterationEnrichment> result =
+        alterationEnrichmentUtil.createAlterationEnrichments(countsByGroup);
+
+    Assert.assertEquals(4, result.get(0).getCounts().size());
+    Assert.assertEquals(
+        profiledGroupsOnly.get(0).getpValue().doubleValue(),
+        result.get(0).getpValue().doubleValue(),
+        1e-12);
+  }
+
+  private static AlterationCountByGene alterationCount(int alteredCases, int profiledCases) {
+    AlterationCountByGene count = new AlterationCountByGene();
+    count.setEntrezGeneId(2);
+    count.setNumberOfAlteredCases(alteredCases);
+    count.setNumberOfProfiledCases(profiledCases);
+    return count;
+  }
 }

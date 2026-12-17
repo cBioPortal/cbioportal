@@ -56,10 +56,10 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/io.github.cbioportal/cbioportal@v7.2.9-SNAPSHOT?type=jar",
+      "bom-ref" : "pkg:maven/io.github.cbioportal/cbioportal@v7.2.10-SNAPSHOT?type=jar",
       "group" : "io.github.cbioportal",
       "name" : "cbioportal",
-      "version" : "v7.2.9-SNAPSHOT",
+      "version" : "v7.2.10-SNAPSHOT",
       "description" : "cBioPortal for Cancer Genomics",
       "licenses" : [
         {
@@ -69,7 +69,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/io.github.cbioportal/cbioportal@v7.2.9-SNAPSHOT?type=jar",
+      "purl" : "pkg:maven/io.github.cbioportal/cbioportal@v7.2.10-SNAPSHOT?type=jar",
       "externalReferences" : [
         {
           "type" : "website",
@@ -15728,7 +15728,7 @@
   ],
   "dependencies" : [
     {
-      "ref" : "pkg:maven/io.github.cbioportal/cbioportal@v7.2.9-SNAPSHOT?type=jar",
+      "ref" : "pkg:maven/io.github.cbioportal/cbioportal@v7.2.10-SNAPSHOT?type=jar",
       "dependsOn" : [
         "pkg:maven/org.springframework.boot/spring-boot-starter@4.1.3?type=jar",
         "pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar",

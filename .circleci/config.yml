@@ -152,11 +152,6 @@ jobs:
             command: |
               cd cbioportal-frontend
               ls dist || pnpm run build
-        - run:
-            name: Build frontend tests
-            command: |
-              cd cbioportal-frontend/end-to-end-test
-              ls node_modules/.bin/wdio || pnpm install --frozen-lockfile --ignore-workspace
         - save_cache:
             name: Save dependency plus dist cache
             key: v6-dependencies-plus-dist-{{ checksum "cbioportal-frontend/has_source_changed" }}
@@ -341,7 +336,7 @@ jobs:
             # loaded above, NOT cbioportal/cbioportal:master.
             environment:
               KEYCLOAK_CONFIG_PATH: '/tmp/repos/keycloak-config-generated.json'
-              APPLICATION_PROPERTIES_PATH: '/tmp/repos/cbioportal-frontend/end-to-end-test/local/runtime-config/portal.properties'
+              APPLICATION_PROPERTIES_PATH: '/tmp/repos/cbioportal-frontend/end-to-end-test-playwright/scripts/localdb/portal.properties'
             command: |
               cd cbioportal-test
               export DOCKER_IMAGE_CBIOPORTAL=$DOCKER_REPO:$CIRCLE_SHA1

@@ -13,7 +13,7 @@ as custom driver annotations. It assumes the following requirements have been sa
 ## Import of OncoKB annotations when loading a study
 
 OncoKB annotations can be added automatically to the study files when the study is loaded into the database by adding the
-`--import_oncokb` parameter to the [metaImport.py](https://github.com/cBioPortal/cbioportal/blob/master/core/src/main/scripts/importer/metaImport.py) script like so:
+`--import_oncokb` parameter to the [metaImport.py](https://github.com/cBioPortal/cbioportal-core/blob/main/scripts/importer/metaImport.py) script like so:
 
 ```bash
 docker compose exec cbioportal metaImport.py --import_oncokb -s /study/lgg_ucsf_2014 -o
@@ -26,32 +26,32 @@ The addition of mutation and discrete CNA files is explained in detail below.
 
 ## Update of MAF file with OncoKB annotations
 
-OncoKB annotations can be added to the MAF file by running [importOncokbMutation.py](https://github.com/cBioPortal/cbioportal/tree/master/core/src/main/scripts/importer/importOncokbMutation.py) like so:
+OncoKB annotations can be added to the MAF file by running [importOncokbMutation.py](https://github.com/cBioPortal/cbioportal-core/blob/main/scripts/importer/importOncokbMutation.py) like so:
 
 ```
-docker compose exec cbioportal importOncokbMutation.py -s study/lgg_ucsf_2014/ -u https://cbioportal.org
+docker compose exec cbioportal importOncokbMutation.py --study_directory /study/lgg_ucsf_2014 --url_server https://cbioportal.org
 ```
 
-Where `-s` is the path to the directory of the MAF file and `-u` is the URL to 
-a cBioPortal instance (needed for resolution of gene identifiers).
+Here, `--study_directory` points to the study directory containing the MAF file and its metadata.
+`--url_server` identifies the cBioPortal instance used to resolve gene identifiers.
 
-[importOncokbMutation.py](https://github.com/cBioPortal/cbioportal/blob/master/core/src/main/scripts/importer/importOncokbMutation.py) will add OncoKB annotations as
+[importOncokbMutation.py](https://github.com/cBioPortal/cbioportal-core/blob/main/scripts/importer/importOncokbMutation.py) will add OncoKB annotations as
 [custom driver annotation columns](../File-Formats.md#custom-driver-annotations) in the MAF file. The unmodified MAF file
 will be stored in the study directory with the _ONCOKB_IMPORT_BACKUP__ prefix.
 
 
 ## Update of Discrete Copy Number file with OncoKB annotations
 
-OncoKB annotations can be added to the Discrete Copy Number data by running [importOncokbDiscreteCNA.py](https://github.com/cBioPortal/cbioportal/tree/master/core/src/main/scripts/importer/importOncokbDiscreteCNA.py) like so:
+OncoKB annotations can be added to the Discrete Copy Number data by running [importOncokbDiscreteCNA.py](https://github.com/cBioPortal/cbioportal-core/blob/main/scripts/importer/importOncokbDiscreteCNA.py) like so:
 
 ```
-docker compose exec cbioportal importOncokbDiscreteCNA.py -s -s study/lgg_ucsf_2014 -u https://cbioportal.org
+docker compose exec cbioportal importOncokbDiscreteCNA.py --study_directory /study/lgg_ucsf_2014 --url_server https://cbioportal.org
 ```
 
-Where `-s` is the path to the directory of the iscrete Copy Number data file and `-u` is the URL to 
-a cBioPortal instance (needed for resolution of gene identifiers).
+Here, `--study_directory` points to the study directory containing the discrete copy number data and its metadata.
+`--url_server` identifies the cBioPortal instance used to resolve gene identifiers.
 
-[importOncokbDiscreteCNA.py](https://github.com/cBioPortal/cbioportal/blob/master/core/src/main/scripts/importer/importOncokbDiscreteCNA.py) will create a [custom driver annotation file](../File-Formats.md#custom-driver-annotations-file)
-with name _data_cna_pd_annotation.txt_ in the study directory. It will add a field `pd_annotations_filename` field in the 
+[importOncokbDiscreteCNA.py](https://github.com/cBioPortal/cbioportal-core/blob/main/scripts/importer/importOncokbDiscreteCNA.py) will create a [custom driver annotation file](../File-Formats.md#custom-driver-annotations-file)
+with name _data_cna_pd_annotation.txt_ in the study directory. It will add a `pd_annotations_filename` field in the
 CNA meta file that references the newly created custom driver annotation file. The unmodified CNA meta file will be stored
 in the study directory with the _ONCOKB_IMPORT_BACKUP__ prefix.

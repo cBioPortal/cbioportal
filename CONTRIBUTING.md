@@ -65,7 +65,7 @@ A few tips:
 
 * Make commits in logical/cohesive units.
 * Make sure you have added the necessary tests for your changes.
-* Run _all_ tests to assure nothing else was accidentally broken in the java part (data loading and front-end parts are tested by other scripts in github actions). This is done by running:  ```mvn integration-test```.
+* Run _all_ tests to assure nothing else was accidentally broken in the java part (data loading and front-end parts are tested by other scripts in github actions). This is done by running: `mvn test` and `mvn verify -Pintegration-test`.
 
 When you are ready to submit your pull-request:
 

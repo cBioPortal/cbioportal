@@ -97,21 +97,40 @@ public class ClinicalDataEnrichmentUtil {
           // perform test only if there are more than one group and
           // there are atleast two distinct values
           if (transposeDataCollection.keySet().size() > 1 && distinctValues.size() > 1) {
-            double pValue = KruskalWallis.getPvalue(transposeDataCollection);
+            double pValue = kruskalWallisPValue(transposeDataCollection);
             if (!Double.isNaN(pValue)) { // this happens when all the values are zero
               ClinicalDataEnrichment clinicalEnrichment = new ClinicalDataEnrichment();
               clinicalEnrichment.setClinicalAttribute(clinicalAttribute);
               clinicalEnrichment.setpValue(BigDecimal.valueOf(pValue));
               clinicalEnrichment.setScore(
                   BigDecimal.valueOf(
-                      ContinuousDistributions.chisquareInverseCdf(
-                          pValue, transposeDataCollection.keySet().size() - 1)));
+                      pValue >= 1.0
+                          ? 0.0
+                          : ContinuousDistributions.chisquareInverseCdf(
+                              pValue, transposeDataCollection.keySet().size() - 1)));
               clinicalEnrichment.setMethod(testName);
               clinicalEnrichments.add(clinicalEnrichment);
             }
           }
         });
     return clinicalEnrichments;
+  }
+
+  /**
+   * Kruskal-Wallis p-value for the given groups.
+   *
+   * <p>Datumbox converts the H statistic to a p-value with a chi-square CDF, which throws {@link
+   * IllegalArgumentException} for a non-positive statistic. H is zero (or a tiny negative value
+   * from floating-point error) when the groups have identical rank sums, i.e. no difference between
+   * them. That case is reported as p = 1.0. Inputs are validated by the caller (more than one
+   * group, more than one distinct value), so the exception only comes from this check.
+   */
+  private static double kruskalWallisPValue(TransposeDataCollection transposeDataCollection) {
+    try {
+      return KruskalWallis.getPvalue(transposeDataCollection);
+    } catch (IllegalArgumentException e) {
+      return 1.0;
+    }
   }
 
   public List<ClinicalDataEnrichment> createEnrichmentsForCategoricalData(

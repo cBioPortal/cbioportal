@@ -162,6 +162,19 @@ public class ClickhouseSampleMapperTest {
                 studyViewFilter, List.of(), studyViewFilter.getStudyIds(), null));
     assertEquals(27, filteredSamples7.size());
 
+    // AGE <= 20.0 or NA
+    studyViewFilter.setClinicalDataFilters(
+        List.of(
+            newClinicalDataFilter(
+                "age",
+                List.of(
+                    newDataFilterValue(null, 20.0, null), newDataFilterValue(null, null, "NA")))));
+    var filteredSamplesRangeNa =
+        mapper.getFilteredSamples(
+            StudyViewFilterFactory.make(
+                studyViewFilter, List.of(), studyViewFilter.getStudyIds(), null));
+    assertEquals(15, filteredSamplesRangeNa.size());
+
     // NA dead filter
     // study_genie_pub: patients with dead='NA' or no dead data (17 samples)
     // + acc_tcga: all samples (study has no dead attribute, treated as NA) (4 samples)

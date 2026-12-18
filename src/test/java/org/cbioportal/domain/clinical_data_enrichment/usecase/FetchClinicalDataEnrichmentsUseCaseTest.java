@@ -594,8 +594,7 @@ class FetchClinicalDataEnrichmentsUseCaseTest {
             List.of(
                 studyAcbc + "_P-0000001-T01-IM3",
                 studyAcbc + "_P-0000002-T01-IM3"), // group 2 sampleUniqueIds
-            List.of(
-                studyAcbc + "_P-0000001", studyAcbc + "_P-0000002"), // group 2 patientUniqueIds
+            List.of(studyAcbc + "_P-0000001", studyAcbc + "_P-0000002"), // group 2 patientUniqueIds
             List.of(), // sampleAttributeIds (empty; conflicting attrs not dual-routed)
             List.of(), // patientAttributeIds (empty)
             List.of("TUMOR_STAGE"))) // conflictingAttributeIds <- sole routing for conflicting attr

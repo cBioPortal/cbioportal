@@ -6,7 +6,7 @@ This file contains rules and conventions that AI coding agents (Claude Code, Cop
 
 - Build: `mvn install -DskipTests`
 - Run unit tests: `mvn test`
-- Run integration tests: `mvn verify -Pintegration-test`
+- Run integration tests: `mvn verify -Pintegration-test` (the ClickHouse `*IntegrationTest` suite is currently skipped in `pom.xml`)
 - All new development targets the `master` branch (v7)
 
 ## Endpoint Authorization (Security-Critical)

@@ -98,7 +98,6 @@ public class EndpointAuthorizationArchTest {
           // They are listed here temporarily to avoid breaking the build.
           // Each should be fixed and removed from this list.
           "org.cbioportal.legacy.web.MutationCountController", // no study IDs in request/response
-          "org.cbioportal.legacy.web.MskEntityTranslationController", // study-specific lookups
           "org.cbioportal.legacy.web.GenericAssayController", // @PreAuthorize removed for perf
           "org.cbioportal.application.rest.vcolumnstore.ColumnStoreGenericAssayController" // @PreAuthorize removed for perf
           );
@@ -118,6 +117,14 @@ public class EndpointAuthorizationArchTest {
           "org.cbioportal.application.seo.SitemapController.sitemapIndex",
           "org.cbioportal.legacy.web.PatientController.getAllPatients",
           "org.cbioportal.legacy.web.SampleController.getSamplesByKeyword",
+          // Resolves studyId from sampleID and delegates @PreAuthorize to
+          // MskEntityTranslationAuthorizationService
+          "org.cbioportal.legacy.web.MskEntityTranslationController.redirectIMPACTSampleForEpic",
+          "org.cbioportal.legacy.web.MskEntityTranslationController.redirectIMPACT",
+          "org.cbioportal.legacy.web.MskEntityTranslationController.redirectCRDB",
+          "org.cbioportal.legacy.web.MskEntityTranslationController.redirectDarwin",
+          "org.cbioportal.legacy.web.MskEntityTranslationController.exists",
+          "org.cbioportal.legacy.web.MskEntityTranslationController.existsForEpic",
           "org.cbioportal.legacy.web.SampleListController.getAllSampleLists",
           "org.cbioportal.legacy.web.ClinicalAttributeController.getAllClinicalAttributes",
           "org.cbioportal.legacy.web.MolecularProfileController.getAllMolecularProfiles",

@@ -6,9 +6,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.cbioportal.domain.studyview.StudyViewFilterFactory;
 import org.cbioportal.infrastructure.repository.clickhouse.AbstractTestcontainers;
 import org.cbioportal.infrastructure.repository.clickhouse.config.MyBatisConfig;
+import org.cbioportal.legacy.model.AlterationCountByGene;
 import org.cbioportal.legacy.model.AlterationFilter;
 import org.cbioportal.legacy.model.CNA;
 import org.cbioportal.legacy.model.MutationEventType;
@@ -416,6 +418,37 @@ public class ClickhouseAlterationMapperTest {
     assertEquals(
         "ncoa4 on-panel altered cases", Integer.valueOf(2), ncoa4.getNumberOfAlteredCasesOnPanel());
     assertEquals("ncoa4 total count", Integer.valueOf(3), ncoa4.getTotalCount());
+  }
+
+  @Test
+  public void mutationStatusFilterKeepsCopyNumberEvents() {
+    String[] samples = {"study_tcga_pub_tcga-a1-a0sb-01", "study_tcga_pub_tcga-a1-a0sd-01"};
+    String[] patients = {"study_tcga_pub_tcga-a1-a0sb", "study_tcga_pub_tcga-a1-a0sd"};
+    String[] cnaProfile = {"study_tcga_pub_gistic"};
+    AlterationFilter withoutUnknownStatus = new AlterationFilter();
+    withoutUnknownStatus.setIncludeUnknownStatus(false);
+    var filterHelper = AlterationFilterHelper.build(withoutUnknownStatus);
+
+    // AKT1 is altered in both samples, AKT2 only in the first one
+    var expected = Map.of("AKT1", 2, "AKT2", 1);
+    assertEquals(
+        expected,
+        alteredCasesByGene(
+            mapper.getAlterationCountByGeneGivenSamplesAndMolecularProfiles(
+                samples, cnaProfile, filterHelper)));
+    assertEquals(
+        expected,
+        alteredCasesByGene(
+            mapper.getAlterationCountByGeneGivenPatientsAndMolecularProfiles(
+                patients, cnaProfile, filterHelper)));
+  }
+
+  private static Map<String, Integer> alteredCasesByGene(List<AlterationCountByGene> counts) {
+    return counts.stream()
+        .collect(
+            Collectors.toMap(
+                AlterationCountByGene::getHugoGeneSymbol,
+                AlterationCountByGene::getNumberOfAlteredCases));
   }
 
   private static final String SAMPLE_UNIQUE_ID = "study_tcga_pub_tcga-a1-a0sh-01";

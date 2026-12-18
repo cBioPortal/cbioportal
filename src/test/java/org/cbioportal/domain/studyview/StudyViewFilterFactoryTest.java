@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.cbioportal.legacy.model.MolecularProfile;
@@ -251,6 +252,45 @@ public class StudyViewFilterFactoryTest {
             studyViewFilter, List.of(), studyViewFilter.getStudyIds(), null);
 
     assertTrue(context.clinicalDataFilters().isEmpty());
+  }
+
+  // Regression test: merging the bins of one numerical filter must not add an empty
+  // (null start, end and value) bin to a later filter that only selects 'NA'. The numerical
+  // filter SQL reads that empty bin as "match every value", so the 'NA' selection was ignored.
+  @Test
+  public void makeDoesNotAddEmptyBinToNaOnlyGenericAssayDataFilter() {
+    StudyViewFilter studyViewFilter = new StudyViewFilter();
+    studyViewFilter.setStudyIds(List.of(STUDY_ID));
+
+    GenericAssayDataFilter rangeFilter = new GenericAssayDataFilter("range_id", PROFILE_TYPE);
+    rangeFilter.setValues(
+        List.of(
+            new DataFilterValue(new BigDecimal("1"), new BigDecimal("2")),
+            new DataFilterValue(new BigDecimal("2"), new BigDecimal("3"))));
+    GenericAssayDataFilter naFilter = new GenericAssayDataFilter("na_id", PROFILE_TYPE);
+    naFilter.setValues(List.of(new DataFilterValue("NA")));
+    studyViewFilter.setGenericAssayDataFilters(List.of(rangeFilter, naFilter));
+    stubCustomDataFilterUtil(studyViewFilter);
+
+    MolecularProfile limitValueProfile = new MolecularProfile();
+    limitValueProfile.setStableId(STUDY_ID + "_" + PROFILE_TYPE);
+    limitValueProfile.setCancerStudyIdentifier(STUDY_ID);
+    limitValueProfile.setDatatype("LIMIT-VALUE");
+
+    StudyViewFilterContext context =
+        StudyViewFilterFactory.make(
+            studyViewFilter,
+            customDataFilterUtil,
+            Map.of(DataSource.SAMPLE, List.of(limitValueProfile)));
+
+    List<DataFilterValue> rangeValues = context.genericAssayDataFilters().get(0).getValues();
+    assertEquals(1, rangeValues.size());
+    assertEquals(0, new BigDecimal("1").compareTo(rangeValues.getFirst().getStart()));
+    assertEquals(0, new BigDecimal("3").compareTo(rangeValues.getFirst().getEnd()));
+
+    List<DataFilterValue> naValues = context.genericAssayDataFilters().get(1).getValues();
+    assertEquals(1, naValues.size());
+    assertEquals("NA", naValues.getFirst().getValue());
   }
 
   private void stubCustomDataFilterUtil(StudyViewFilter studyViewFilter) {

@@ -6,18 +6,24 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.cbioportal.domain.sample.Sample;
 import org.cbioportal.domain.sample.SampleType;
 import org.cbioportal.domain.studyview.StudyViewFilterFactory;
 import org.cbioportal.infrastructure.repository.clickhouse.AbstractTestcontainers;
 import org.cbioportal.infrastructure.repository.clickhouse.config.MyBatisConfig;
+import org.cbioportal.legacy.model.MolecularProfile;
+import org.cbioportal.legacy.persistence.enums.DataSource;
+import org.cbioportal.legacy.web.parameter.CategorizedGenericAssayDataCountFilter;
 import org.cbioportal.legacy.web.parameter.ClinicalDataFilter;
 import org.cbioportal.legacy.web.parameter.CustomSampleIdentifier;
 import org.cbioportal.legacy.web.parameter.DataFilterValue;
+import org.cbioportal.legacy.web.parameter.GenericAssayDataFilter;
 import org.cbioportal.legacy.web.parameter.GenericAssaySelectionFilter;
 import org.cbioportal.legacy.web.parameter.GenericAssaySelectionValue;
 import org.cbioportal.legacy.web.parameter.GenomicDataFilter;
 import org.cbioportal.legacy.web.parameter.StudyViewFilter;
+import org.cbioportal.shared.DataFilterUtil;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -292,6 +298,57 @@ public class ClickhouseSampleMapperTest {
     var filteredSampleIds = filteredSamples.stream().map(Sample::stableId).toList();
     assertTrue(filteredSampleIds.contains("GENIE-TEST-321-01"));
     assertTrue(filteredSampleIds.contains("GENIE-TEST-321-02"));
+  }
+
+  // A range selected on one numerical generic assay chart must not cancel an 'NA' selection on
+  // another: merging the first filter's bins used to add an empty bin to the 'NA' filter, which
+  // the SQL reads as "any value".
+  @Test
+  public void getSamplesFilteredByNumericalGenericAssayRangeAndNa() {
+    StudyViewFilter studyViewFilter = new StudyViewFilter();
+    studyViewFilter.setStudyIds(Collections.singletonList(STUDY_TCGA_PUB));
+    GenericAssayDataFilter rangeFilter =
+        new GenericAssayDataFilter("mean_1", "mutational_signature");
+    rangeFilter.setValues(
+        List.of(
+            new DataFilterValue(new BigDecimal("-2"), new BigDecimal("-1.5")),
+            new DataFilterValue(new BigDecimal("-1.5"), new BigDecimal("-1"))));
+    GenericAssayDataFilter naFilter = new GenericAssayDataFilter("mean_2", "mutational_signature");
+    naFilter.setValues(List.of(new DataFilterValue("NA")));
+    studyViewFilter.setGenericAssayDataFilters(List.of(rangeFilter, naFilter));
+
+    MolecularProfile profile = new MolecularProfile();
+    profile.setStableId("study_tcga_pub_mutational_signature");
+    profile.setCancerStudyIdentifier(STUDY_TCGA_PUB);
+    profile.setDatatype("LIMIT-VALUE");
+    CategorizedGenericAssayDataCountFilter categorizedFilter =
+        CategorizedGenericAssayDataCountFilter.getBuilder(
+                Map.of(DataSource.SAMPLE, List.of(profile)), studyViewFilter)
+            .build();
+    studyViewFilter.setGenericAssayDataFilters(
+        DataFilterUtil.mergeDataFilters(studyViewFilter.getGenericAssayDataFilters()));
+
+    var filteredSamples =
+        mapper.getFilteredSamples(
+            StudyViewFilterFactory.make(
+                studyViewFilter, List.of(), studyViewFilter.getStudyIds(), categorizedFilter));
+
+    // every profiled sample has a mean_2 value, so no sample is in the range and NA for mean_2
+    assertEquals(0, filteredSamples.size());
+
+    StudyViewFilter rangeOnlyFilter = new StudyViewFilter();
+    rangeOnlyFilter.setStudyIds(Collections.singletonList(STUDY_TCGA_PUB));
+    rangeOnlyFilter.setGenericAssayDataFilters(List.of(rangeFilter));
+    var rangeOnlySamples =
+        mapper.getFilteredSamples(
+            StudyViewFilterFactory.make(
+                rangeOnlyFilter,
+                List.of(),
+                rangeOnlyFilter.getStudyIds(),
+                CategorizedGenericAssayDataCountFilter.getBuilder(
+                        Map.of(DataSource.SAMPLE, List.of(profile)), rangeOnlyFilter)
+                    .build()));
+    assertEquals(7, rangeOnlySamples.size());
   }
 
   @Test

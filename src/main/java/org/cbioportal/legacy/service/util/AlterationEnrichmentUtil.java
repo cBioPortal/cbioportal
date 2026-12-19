@@ -140,24 +140,28 @@ public class AlterationEnrichmentUtil<T extends AlterationCountBase> {
               // greater than 0
               if (filteredCounts.size() > 1 && invalidDataGroups == 0) {
                 double pValue;
-                // if groups size is two do Fisher Exact test else do Chi-Square test
-                if (groups.size() == 2) {
+                // only the profiled groups take part in the test: a group without profiled cases
+                // would be an empty row, which turns the Chi-Square test into NaN
+                // if two groups are profiled do Fisher Exact test else do Chi-Square test
+                if (filteredCounts.size() == 2) {
 
                   int alteredInNoneCount =
-                      counts.get(1).getProfiledCount() - counts.get(1).getAlteredCount();
+                      filteredCounts.get(1).getProfiledCount()
+                          - filteredCounts.get(1).getAlteredCount();
                   int alteredOnlyInQueryGenesCount =
-                      counts.get(0).getProfiledCount() - counts.get(0).getAlteredCount();
+                      filteredCounts.get(0).getProfiledCount()
+                          - filteredCounts.get(0).getAlteredCount();
 
                   pValue =
                       fisherExactTestCalculator.getTwoTailedPValue(
                           alteredInNoneCount,
-                          counts.get(1).getAlteredCount(),
+                          filteredCounts.get(1).getAlteredCount(),
                           alteredOnlyInQueryGenesCount,
-                          counts.get(0).getAlteredCount());
+                          filteredCounts.get(0).getAlteredCount());
                 } else {
 
                   long[][] array =
-                      counts.stream()
+                      filteredCounts.stream()
                           .map(
                               count -> {
                                 return new long[] {

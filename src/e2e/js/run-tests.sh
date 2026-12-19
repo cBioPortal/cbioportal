@@ -3,7 +3,7 @@
 # Test runner script for cBioPortal E2E tests
 
 # Set default server URL if not provided
-export CBIOPORTAL_URL="${CBIOPORTAL_URL:-http://localhost:8082}"
+export CBIOPORTAL_URL="${CBIOPORTAL_URL:-http://localhost:8080}"
 
 # Check if the server is responding
 echo "Checking if cBioPortal is running at $CBIOPORTAL_URL..."
@@ -22,7 +22,7 @@ else
     echo "  2. The server is accessible at $CBIOPORTAL_URL"
     echo ""
     echo "To run against a different URL, set the CBIOPORTAL_URL environment variable:"
-    echo "  CBIOPORTAL_URL=http://localhost:8080 npm run test:script"
+    echo "  CBIOPORTAL_URL=http://localhost:8080 npm test"
     echo ""
     exit 1
 fi

@@ -176,8 +176,8 @@ cd src/e2e/js
 # Install dependencies (first time only)
 npm install
 
-# Run npm test all tests against default server (http://localhost:8080)
-
+# Run all tests against the default server (http://localhost:8080)
+npm test
 
 # Run tests against a custom server URL
 CBIOPORTAL_URL={local cbioportal url} npm test
@@ -211,10 +211,6 @@ All integration tests are **configured via environment variables** for test DBs.
 
 | Variable                        | Description                          | Applies To          |
 |----------------------------------|--------------------------------------|---------------------|
-| `TEST_DB_MYSQL_URL`             | JDBC URL for test MySQL              | Integration         |
-| `TEST_DB_MYSQL_USERNAME`        | MySQL username                       | Integration         |
-| `TEST_DB_MYSQL_PASSWORD`        | MySQL password (🔒 required)         | Integration         |
-| `TEST_DB_MYSQL_DRIVER`          | Optional, defaults to MySQL driver   | Integration         |
 | `TEST_DB_CLICKHOUSE_URL`        | JDBC URL for test ClickHouse         | Integration   |
 | `TEST_DB_CLICKHOUSE_USERNAME`   | ClickHouse username                  | Integration   |
 | `TEST_DB_CLICKHOUSE_PASSWORD`   | ClickHouse password (🔒 required)    | Integration   |
@@ -238,7 +234,6 @@ mvn test
 
 ```bash
 # Set required env vars
-export TEST_DB_MYSQL_PASSWORD=...
 export TEST_DB_CLICKHOUSE_PASSWORD=...
 
 mvn verify -Pintegration-test

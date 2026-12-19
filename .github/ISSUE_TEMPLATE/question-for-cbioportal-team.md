@@ -9,8 +9,8 @@ assignees: dippindots
 
 **How can we help**
 What kind of support are you looking for? e.g.
-- Data submitssion (have new data and want us to host data)
+- Data submission (have new data and want us to host data)
 - Installation support (get questions when installing your cBioPortal instance)
 
-**Describe the your question**
+**Describe your question**
 A clear description of what the question is.

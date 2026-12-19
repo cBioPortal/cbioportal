@@ -589,7 +589,7 @@ cBioPortal supports 2 formats to add custom annotations for driver and passenger
 1. **cbp\_driver**: This will define whether a mutation is a driver or not.
 2. **cbp\_driver\_tiers**: This can be used to define multiple classes of driver mutations.
 
-These data formats are described in the [cBioPortal MAF specifications](/File-Formats.md#extended-maf-format).
+These data formats are described in the [cBioPortal MAF specifications](/File-Formats.md#mutation-data).
 
 **Enabling custom annotations in the OncoPrint**
 

@@ -218,9 +218,11 @@ This imports the study data without rebuilding derived tables unnecessarily.
 
 ### Important Notes
 
-- **Base tables are updated in place during imports.** Study data is written to the existing base tables by the import process. The derived-table rebuild does not create temporary copies of the base tables. Before building the derived tables, the rebuild script also runs `OPTIMIZE TABLE ... FINAL` on relevant source tables to ensure that their data is deduplicated.
+- **Base tables are updated in place during imports.** Study data is written to the existing base tables by the import process. The derived-table rebuild does not create temporary copies of the base tables, but it does write to one of them in place: it adds `sample_profile` rows for sequenced samples that are missing from it. Before building the derived tables, the rebuild script also runs `OPTIMIZE TABLE ... FINAL` on relevant source tables to ensure that their data is deduplicated.
 
-- **Derived tables are rebuilt using temporary tables.** The rebuild script creates new derived tables with a `_temp` suffix and populates them while the existing derived tables remain in place. It then optimizes the temporary tables and exchanges each one with its corresponding existing table using `EXCHANGE TABLES`. After the exchanges, the old tables (now carrying the `_temp` suffix) are dropped.
+- **Derived tables are rebuilt using temporary tables.** The rebuild script creates new derived tables with a `_temp` suffix and populates them while the existing derived tables remain in place. It then exchanges each one with its corresponding existing table using `EXCHANGE TABLES`. After the exchanges, the old tables (now carrying the `_temp` suffix) are dropped.
+
+- **Always rebuild derived tables as the last step before viewing a cBioPortal instance connected to the database** in production. Without them, the website may fail to load or display inaccurate data.
 
 - **Allow additional disk space during rebuilds.** The existing derived tables and their replacement `_temp` tables coexist during the rebuild. Ensure that the ClickHouse instance has enough free disk space for these temporary copies, in addition to the space required by the existing database.
 
@@ -229,7 +231,6 @@ This imports the study data without rebuilding derived tables unnecessarily.
 - **Clear application caches after importing data.** Rebuilding derived tables does not automatically clear the cBioPortal backend's application caches. Clear or reinitialize the relevant caches using the cache-management procedure configured for your deployment before relying on the updated data.
 
 - **Derived tables cannot be incrementally updated.** They are fully rebuilt from the source data each time, even for incremental study imports. The derived-table scripts may also require significant memory for large databases. See [Notes for Users with High-Volume Data](#9-notes-for-users-with-high-volume-data) if you encounter resource issues.
-
 ---
 
 ## 8. Migrating from MySQL to ClickHouse

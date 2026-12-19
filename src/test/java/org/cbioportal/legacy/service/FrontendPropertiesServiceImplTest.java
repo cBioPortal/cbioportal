@@ -2,6 +2,7 @@ package org.cbioportal.legacy.service;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -151,5 +152,33 @@ public class FrontendPropertiesServiceImplTest {
     service.init();
 
     assertEquals("Research use only.", service.getFrontendProperties().get("wsi_image_notice"));
+  }
+
+  @Test
+  public void uptimeRobotPropertiesAreUnsetByDefault() {
+    FrontendPropertiesServiceImpl service = serviceWith(null, null);
+
+    assertTrue(service.getFrontendProperties().containsKey("uptime_robot_status_page_url"));
+    assertNull(service.getFrontendProperties().get("uptime_robot_status_page_url"));
+    assertTrue(service.getFrontendProperties().containsKey("uptime_robot_api_key"));
+    assertNull(service.getFrontendProperties().get("uptime_robot_api_key"));
+  }
+
+  @Test
+  public void uptimeRobotPropertiesReachTheFrontend() {
+    lenient()
+        .when(env.getProperty(anyString(), (String) any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
+    when(env.getProperty("uptime_robot_status_page_url", (String) null))
+        .thenReturn("https://status.cbioportal.org");
+    when(env.getProperty("uptime_robot_api_key", (String) null)).thenReturn("test-key");
+    FrontendPropertiesServiceImpl service = new FrontendPropertiesServiceImpl();
+    ReflectionTestUtils.setField(service, "env", env);
+    service.init();
+
+    assertEquals(
+        "https://status.cbioportal.org",
+        service.getFrontendProperties().get("uptime_robot_status_page_url"));
+    assertEquals("test-key", service.getFrontendProperties().get("uptime_robot_api_key"));
   }
 }

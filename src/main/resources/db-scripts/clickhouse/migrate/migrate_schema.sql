@@ -141,3 +141,6 @@ SELECT throwIf(
 DROP TABLE IF EXISTS resource_sample;
 DROP TABLE IF EXISTS resource_patient;
 DROP TABLE IF EXISTS resource_study;
+## db_schema_version: 3.1.1
+## description: Add chart_type to clinical attribute metadata
+ALTER TABLE clinical_attribute_meta ADD COLUMN IF NOT EXISTS chart_type String AFTER priority;

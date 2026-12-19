@@ -196,6 +196,7 @@
             if(cam.cancer_study_id = 0, NULL, cam.datatype) as datatype,
             if(cam.cancer_study_id = 0, NULL, cam.patient_attribute) as patientAttribute,
             if(cam.cancer_study_id = 0, NULL, cam.priority) as priority,
+            if(cam.cancer_study_id = 0, NULL, cam.chart_type) as chartType,
             if(cam.cancer_study_id = 0, NULL, cam.cancer_study_id) as cancerStudyId,
             cd.cancer_study_identifier as cancerStudyIdentifier
         FROM clinical_data_derived cd
@@ -500,6 +501,7 @@
             <arg name="datatype" column="datatype" javaType="String" />
             <arg name="patientAttribute" column="patientAttribute" javaType="Boolean" />
             <arg name="priority" column="priority" javaType="String" />
+            <arg name="chartType" column="chartType" javaType="String" />
             <arg name="cancerStudyId" column="cancerStudyId" javaType="Integer" />
             <arg name="cancerStudyIdentifier" column="cancerStudyIdentifier" javaType="String" />
         </constructor>

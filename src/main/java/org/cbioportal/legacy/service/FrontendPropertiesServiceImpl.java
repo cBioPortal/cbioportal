@@ -215,6 +215,8 @@ public class FrontendPropertiesServiceImpl implements FrontendPropertiesService 
     study_availability_enabled("study_availability.enabled", "false"),
     oql_wizard_enabled("oql_wizard.enabled", "false"),
     chat_sidebar_enabled("chat.sidebar.enabled", "false"),
+    uptime_robot_status_page_url("uptime_robot_status_page_url", null),
+    uptime_robot_api_key("uptime_robot_api_key", null),
 
     wsi_tile_server_url("wsi.tile_server.url", null),
     wsi_image_notice("wsi.image_notice", null);

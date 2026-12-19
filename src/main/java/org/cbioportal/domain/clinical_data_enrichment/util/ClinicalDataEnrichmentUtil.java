@@ -93,25 +93,42 @@ public final class ClinicalDataEnrichmentUtil {
       // Perform test only if there are more than one group and at least two distinct values
       if (testData.transposeCollection().keySet().size() > 1
           && testData.distinctValues().size() > 1) {
-        double pValue = KruskalWallis.getPvalue(testData.transposeCollection());
+        double pValue = kruskalWallisPValue(testData.transposeCollection());
         if (!Double.isNaN(pValue)) {
           int groupCount = testData.transposeCollection().keySet().size();
           // Determine test method based on actual groups with data for this attribute
           EnrichmentTestMethod method =
               groupCount == 2 ? EnrichmentTestMethod.WILCOXON : EnrichmentTestMethod.KRUSKAL_WALLIS;
+          double score =
+              pValue >= 1.0
+                  ? 0.0
+                  : ContinuousDistributions.chisquareInverseCdf(pValue, groupCount - 1);
           ClinicalDataEnrichment clinicalEnrichment =
               new ClinicalDataEnrichment(
-                  clinicalAttribute,
-                  BigDecimal.valueOf(
-                      ContinuousDistributions.chisquareInverseCdf(pValue, groupCount - 1)),
-                  method,
-                  BigDecimal.valueOf(pValue));
+                  clinicalAttribute, BigDecimal.valueOf(score), method, BigDecimal.valueOf(pValue));
           enrichments.add(clinicalEnrichment);
         }
       }
     }
 
     return enrichments;
+  }
+
+  /**
+   * Kruskal-Wallis p-value for the given groups.
+   *
+   * <p>Datumbox converts the H statistic to a p-value with a chi-square CDF, which throws {@link
+   * IllegalArgumentException} for a non-positive statistic. H is zero (or a tiny negative value
+   * from floating-point error) when the groups have identical rank sums, i.e. no difference between
+   * them. That case is reported as p = 1.0. Inputs are validated by the caller (more than one
+   * group, more than one distinct value), so the exception only comes from this check.
+   */
+  private static double kruskalWallisPValue(TransposeDataCollection transposeDataCollection) {
+    try {
+      return KruskalWallis.getPvalue(transposeDataCollection);
+    } catch (IllegalArgumentException e) {
+      return 1.0;
+    }
   }
 
   /**

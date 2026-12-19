@@ -3,9 +3,12 @@ package org.cbioportal.legacy.web.util;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.cbioportal.legacy.model.ClinicalAttribute;
 import org.cbioportal.legacy.model.ClinicalData;
 import org.cbioportal.legacy.model.ClinicalDataCount;
@@ -392,5 +395,79 @@ public class ClinicalDataEnrichmentUtilTest {
     Assert.assertEquals(
         "0.08771942638231253", actualClinicalDataEnrichments.get(0).getScore().toString());
     Assert.assertEquals("Wilcoxon Test", actualClinicalDataEnrichments.get(0).getMethod());
+  }
+
+  // AGE_AT_DX values for two groups with exactly balanced rank sums, causing Kruskal-Wallis H
+  // to be ~0 (slightly negative in floating point) so Datumbox's chi-square CDF throws
+  // "The x parameter must be positive."
+  private static final int[] LYMPHOID_AGES_AT_DX = {
+    1346, 5895, 2917, 991, 987, 3664, 1222, 977, 2141, 1281,
+    1356, 3636, 328, 4653, 1380, 5866, 1201, 2929, 1553, 1707,
+    4121, 1754, 2356, 2381, 1906, 1864, 1050, 1398, 1276, 4632,
+    1013, 7814, 1603, 3842, 3131, 4265, 890, 5451, 9, 395,
+    926, 1484, 1359, 2289, 3331, 5754, 1132, 792, 1654, 3575,
+    872, 133, 4145, 685
+  };
+
+  private static final int[] MYELOID_AGES_AT_DX = {
+    160, 4531, 6056, 720, 2657, 1476, 1841, 878, 6234, 4953, 1157, 349
+  };
+
+  @Test
+  public void createEnrichmentsForNumericDataWhenKruskalWallisStatisticIsZero() {
+    Map<String, String> ageByPatientId = new HashMap<>();
+    List<Sample> lymphoidSamples = new ArrayList<>();
+    for (int i = 0; i < LYMPHOID_AGES_AT_DX.length; i++) {
+      String patientId = "lymphoid_patient_" + i;
+      ageByPatientId.put(patientId, String.valueOf(LYMPHOID_AGES_AT_DX[i]));
+      lymphoidSamples.add(sampleFor(patientId, STUDY_ID1));
+    }
+    List<Sample> myeloidSamples = new ArrayList<>();
+    for (int i = 0; i < MYELOID_AGES_AT_DX.length; i++) {
+      String patientId = "myeloid_patient_" + i;
+      ageByPatientId.put(patientId, String.valueOf(MYELOID_AGES_AT_DX[i]));
+      myeloidSamples.add(sampleFor(patientId, STUDY_ID1));
+    }
+
+    ClinicalAttribute ageAttribute = new ClinicalAttribute();
+    ageAttribute.setAttrId("AGE_AT_DX");
+    ageAttribute.setDatatype("NUMBER");
+    ageAttribute.setPatientAttribute(true);
+
+    when(clinicalDataService.fetchClinicalData(
+            anyList(), anyList(), anyList(), eq("PATIENT"), eq("SUMMARY")))
+        .thenAnswer(
+            invocation -> {
+              List<String> patientIds = invocation.getArgument(1);
+              List<ClinicalData> rows = new ArrayList<>();
+              for (String patientId : patientIds) {
+                ClinicalData row = new ClinicalData();
+                row.setAttrId("AGE_AT_DX");
+                row.setAttrValue(ageByPatientId.get(patientId));
+                row.setStudyId(STUDY_ID1);
+                rows.add(row);
+              }
+              return rows;
+            });
+
+    List<List<Sample>> groupedSamples = Arrays.asList(lymphoidSamples, myeloidSamples);
+
+    // Must not throw. Two groups with no difference report p = 1.0 with score 0.
+    List<ClinicalDataEnrichment> enrichments =
+        clinicalDataEnrichmentUtil.createEnrichmentsForNumericData(
+            Arrays.asList(ageAttribute), groupedSamples);
+
+    Assert.assertEquals(1, enrichments.size());
+    Assert.assertEquals(0, new BigDecimal("1.0").compareTo(enrichments.get(0).getpValue()));
+    Assert.assertEquals(0, BigDecimal.ZERO.compareTo(enrichments.get(0).getScore()));
+    Assert.assertEquals("Wilcoxon Test", enrichments.get(0).getMethod());
+  }
+
+  private static Sample sampleFor(String patientId, String studyId) {
+    Sample sample = new Sample();
+    sample.setStableId("sample_" + patientId);
+    sample.setPatientStableId(patientId);
+    sample.setCancerStudyIdentifier(studyId);
+    return sample;
   }
 }

@@ -55,7 +55,6 @@ skin.documentation.dat=Authenticating-Users-via-Tokens.md
 
 # setting controlling the logos
 skin.right_logo=
-skin.tag_line_image=tag_line.png
 
 # setting controlling which tabs to hide.
 skin.show_news_tab=true
@@ -168,8 +167,6 @@ digitalslidearchive.meta.url=http://cancer.digitalslidearchive.net/local_php/get
 tumor_image.url=http://cbio.mskcc.org/cancergenomics/tcga-tumor-images/
 tcga_path_report.url=https://github.com/cbioportal/datahub/raw/master/tcga/pathology_reports/pathology_reports.txt
 
-# various url's
-segfile.url=http://cbio.mskcc.org/cancergenomics/gdac-portal/seg/
 
 
 # The default OncoKB instance, the portal is connecting to, does not include any therapeutic information and the token is not required.

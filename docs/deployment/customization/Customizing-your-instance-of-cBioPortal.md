@@ -154,7 +154,7 @@ Below you can find the complete list of all the available skin properties.
         <tr>
 			<td>skin.right_nav.show_web_tours</td>
 			<td>set the "Interactive Tours" section in the right navigation bar</td>
-			<td>true</td>
+			<td>false</td>
 			<td>true / false</td>
 		</tr>
 		<tr>
@@ -204,12 +204,6 @@ Below you can find the complete list of all the available skin properties.
 			<td>show the "WEB API" tab in the header</td>
 			<td>true</td>
 			<td>true / false</td>
-		</tr>
-		<tr>
-			<td>skin.tag_line_image</td>
-			<td>sets the tag line image in the header. The image should be placed in the images directory or in a subdirectory of the images directory. If placed in a subdirectory, the skin.tag_line_image value has to contain the folder, e.g. skin.tag_line_image = myFolder/myImage.jpg</td>
-			<td>tag_line.png</td>
-			<td>text</td>
 		</tr>
 		<tr>
 			<td>skin.title</td>
